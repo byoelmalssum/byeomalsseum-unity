@@ -23,11 +23,20 @@ public class StarWord : MonoBehaviour
     [Tooltip("원래 구(Sphere) 모양 숨기기")]
     public bool hideSphere = true;
 
+    [Header("별 디자인 (선택)")]
+    [Tooltip("디자이너가 만든 별 모양(이 별의 자식 오브젝트). 넣으면 평소엔 이게 보이고, 끝까지 쥐면 이게 커지면서 공간으로 넘어감")]
+    public Transform customLook;
+
     [Header("공간 씬 값과 똑같이 (WordSpace 인스펙터 값)")]
     public float strokeThickness = .07f;
     public float strokeDepth = .2f;
     public float glyphDistance = 6f;
     [Range(.3f, .95f)] public float glyphScreenWidth = .65f;
+
+    [Header("디자인 별이 커지며 넘어가기 (Custom Look 있을 때)")]
+    [Tooltip("끝까지 쥔 뒤 디자인 별이 커지는 시간 (초)")] public float growSeconds = 1.4f;
+    [Tooltip("마지막에 화면 높이의 몇 배까지 커질지 (1 = 딱 화면 높이)")] public float growFill = .6f;
+    [Tooltip("커지는 동안 도는 각도 (도)")] public float growSpin = 25f;
 
     [Header("넘어가기 연출")]
     [Tooltip("선택 완료 후 글자가 화면 정면 자리로 맞춰지는 시간")]
@@ -54,11 +63,26 @@ public class StarWord : MonoBehaviour
             if (mr) mr.enabled = false;
         }
 
-        // 손 커서로 글자 전체를 가리킬 수 있게 충돌 상자 추가
+        // 손 커서로 별 전체를 가리킬 수 있게 충돌 상자 추가
         var box = gameObject.AddComponent<BoxCollider>();
-        float k = starWidth / Mathf.Max(bounds.width, .01f);
         Vector3 ls = transform.lossyScale;
-        box.size = new Vector3(starWidth / Mathf.Max(ls.x, 1e-4f), bounds.height * k / Mathf.Max(ls.y, 1e-4f), .3f);
+        if (customLook)
+        {
+            glyphRoot.gameObject.SetActive(false);   // 평소엔 디자인만 보임
+            var rs = customLook.GetComponentsInChildren<Renderer>();
+            if (rs.Length > 0)
+            {
+                Bounds b = rs[0].bounds;
+                foreach (var r in rs) b.Encapsulate(r.bounds);
+                box.center = transform.InverseTransformPoint(b.center);
+                box.size = new Vector3(b.size.x / Mathf.Max(ls.x, 1e-4f), b.size.y / Mathf.Max(ls.y, 1e-4f), Mathf.Max(b.size.z / Mathf.Max(ls.z, 1e-4f), .3f));
+            }
+        }
+        else
+        {
+            float k = starWidth / Mathf.Max(bounds.width, .01f);
+            box.size = new Vector3(starWidth / Mathf.Max(ls.x, 1e-4f), bounds.height * k / Mathf.Max(ls.y, 1e-4f), .3f);
+        }
     }
 
     void BuildGlyph()
@@ -100,7 +124,7 @@ public class StarWord : MonoBehaviour
     void LateUpdate()
     {
         // 별 상태일 때는 글자가 항상 카메라를 바라봄
-        if (!started && glyphRoot && cam) glyphRoot.rotation = cam.transform.rotation;
+        if (!started && !customLook && glyphRoot && cam) glyphRoot.rotation = cam.transform.rotation;
     }
 
     // 화면에서 WordSpace와 똑같은 자리·크기 (가운데, 화면 가로의 glyphScreenWidth)
@@ -137,22 +161,58 @@ public class StarWord : MonoBehaviour
         var op = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Additive);
         op.allowSceneActivation = false;
 
-        // ② 글자를 화면 정면 자리로 (별에서 떼어 냄)
+        // ② 글자를 별에서 떼어 냄
         glyphRoot.SetParent(null, true);
         SceneManager.MoveGameObjectToScene(glyphRoot.gameObject, starScene);
-        Vector3 p0 = glyphRoot.position; Quaternion r0 = glyphRoot.rotation; float s0 = glyphRoot.localScale.x;
-        for (float t = 0; t < frameSeconds; t += Time.deltaTime)
+
+        if (customLook)
         {
-            Framing(cam, out var p1, out var r1, out var s1);
-            float e = Mathf.SmoothStep(0, 1, t / frameSeconds);
-            glyphRoot.SetPositionAndRotation(Vector3.Lerp(p0, p1, e), Quaternion.Slerp(r0, r1, e));
-            glyphRoot.localScale = Vector3.one * Mathf.Lerp(s0, s1, e);
-            yield return null;
+            // 디자인 별이 화면 가운데로 오면서 적당히 커지고 → 바로 공간으로
+            customLook.SetParent(null, true);
+            SceneManager.MoveGameObjectToScene(customLook.gameObject, starScene);
+            Vector3 lp0 = customLook.position; Vector3 ls0 = customLook.localScale; Quaternion lr0 = customLook.rotation;
+            float size0 = 1f;
+            var rs = customLook.GetComponentsInChildren<Renderer>();
+            if (rs.Length > 0)
+            {
+                Bounds b = rs[0].bounds;
+                foreach (var r in rs) b.Encapsulate(r.bounds);
+                size0 = Mathf.Max(b.size.x, b.size.y, b.size.z, .01f);
+            }
+            for (float t = 0; t < growSeconds; t += Time.deltaTime)
+            {
+                float u = t / growSeconds;
+                float e = u * u * (3 - 2 * u);                 // 부드럽게 출발·도착
+                float grow = Mathf.Pow(u, 1.6f);               // 처음엔 천천히, 끝으로 갈수록 확 커짐
+                Transform ct = cam.transform;
+                float d = glyphDistance;
+                float visH = 2f * d * Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad);
+                float fill = visH * growFill / size0;          // 화면 높이 대비 목표 크기
+                customLook.position = Vector3.Lerp(lp0, ct.position + ct.forward * d, e);
+                customLook.localScale = ls0 * Mathf.Lerp(1f, fill, grow);
+                customLook.rotation = Quaternion.AngleAxis(growSpin * e, ct.forward) * lr0;
+                yield return null;
+            }
+            // 글자는 공간 씬과 같은 정면 자리에서 기다리다가 바꿔치기 순간 나타남
+            Framing(cam, out var gp, out var gr, out var gs);
+            glyphRoot.SetPositionAndRotation(gp, gr);
+            glyphRoot.localScale = Vector3.one * gs;
         }
+        else
         {
-            Framing(cam, out var p1, out var r1, out var s1);
-            glyphRoot.SetPositionAndRotation(p1, r1);
-            glyphRoot.localScale = Vector3.one * s1;
+            // 글자를 화면 정면 자리로
+            Vector3 p0 = glyphRoot.position; Quaternion r0 = glyphRoot.rotation; float s0 = glyphRoot.localScale.x;
+            for (float t = 0; t < frameSeconds; t += Time.deltaTime)
+            {
+                Framing(cam, out var p1, out var r1, out var s1);
+                float e = Mathf.SmoothStep(0, 1, t / frameSeconds);
+                glyphRoot.SetPositionAndRotation(Vector3.Lerp(p0, p1, e), Quaternion.Slerp(r0, r1, e));
+                glyphRoot.localScale = Vector3.one * Mathf.Lerp(s0, s1, e);
+                yield return null;
+            }
+            Framing(cam, out var pf, out var rf, out var sf);
+            glyphRoot.SetPositionAndRotation(pf, rf);
+            glyphRoot.localScale = Vector3.one * sf;
         }
 
         while (op.progress < .9f) yield return null;
@@ -177,7 +237,9 @@ public class StarWord : MonoBehaviour
             if (es && es.gameObject.scene == starScene && es.transform.parent == null)
                 SceneManager.MoveGameObjectToScene(es.gameObject, scene);
 
-            // 별 씬은 글자만 남기고 전부 끄기
+            glyph.gameObject.SetActive(true);
+
+            // 별 씬은 글자만 남기고 전부 끄기 (커진 디자인 별도 여기서 꺼짐)
             foreach (var root in starScene.GetRootGameObjects())
                 if (root.transform != glyph) root.SetActive(false);
 
