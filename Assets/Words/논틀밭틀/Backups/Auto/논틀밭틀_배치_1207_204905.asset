@@ -10,10 +10,10 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 36e74239f8b8e84ff3e6f328f40ed54b, type: 3}
-  m_Name: "\uB17C\uD2C0\uBC2D\uD2C0_\uBC30\uCE58_1122_222145"
+  m_Name: "\uB17C\uD2C0\uBC2D\uD2C0_\uBC30\uCE58_1207_204905"
   m_EditorClassIdentifier: Assembly-CSharp::Byeolmalsseum.LayoutBackup
   word: "\uB17C\uD2C0\uBC2D\uD2C0"
-  savedAt: 2026-11-22 22:21:45
+  savedAt: 2026-12-07 20:49:05
   entries:
   - id: 0
     isGroup: 1
