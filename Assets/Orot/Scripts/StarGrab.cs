@@ -39,6 +39,15 @@ public class StarGrab : MonoBehaviour
     public float minCutoff = 1.0f;       // 작을수록 커서가 부드러움
     public float beta = 3f;              // 클수록 빠른 움직임을 잘 따라옴
 
+    [Header("효과음 (칸을 비워 두면 그 소리는 안 남)")]
+    public AudioClip hoverClip;          // 별을 새로 가리킬 때 (짧은 '띵')
+    public AudioClip grabClip;           // 주먹을 쥐어 별이 커지기 시작할 때 (확대 소리, holdTime과 비슷한 길이 추천)
+    public AudioClip releaseClip;        // 다 커지기 전에 손을 펴서 놓았을 때
+    public AudioClip selectClip;         // 끝까지 쥐어 선택 완료 (공간으로 넘어가는 동안에도 끊기지 않음)
+    [Range(0, 1)] public float sfxVolume = 0.8f;
+    [Tooltip("켜면 확대 소리 음높이가 별이 커질수록 살짝 올라감")]
+    public bool risePitch = true;
+
     // ── 플러그인에서 손 데이터 받기 (다른 스레드) ──
     static readonly object lockObj = new object();
     static Vector3[] latestHand;
@@ -73,6 +82,11 @@ public class StarGrab : MonoBehaviour
     RectTransform cursorParent;
     Canvas canvas;
 
+    // 효과음
+    AudioSource sfx, zoomSrc;
+    Transform lastHovered;
+    bool zoomFading;
+
     void Start()
     {
         // Cam 칸이 비어 있으면 씬의 Main Camera를 자동으로 사용 (프리팹용)
@@ -85,6 +99,10 @@ public class StarGrab : MonoBehaviour
             try { foreach (var go in GameObject.FindGameObjectsWithTag(starTag)) Register(go.transform); }
             catch (UnityException) { Debug.LogWarning($"'{starTag}' 태그가 없어요. useTag를 끄거나 태그를 만드세요."); }
         }
+
+        // 효과음용 스피커 2개 자동 생성 (컴포넌트를 따로 붙일 필요 없음)
+        sfx = MakeSource();
+        zoomSrc = MakeSource();
 
         if (cursor)
         {
@@ -131,16 +149,23 @@ public class StarGrab : MonoBehaviour
                 if (t != null) { hovered = t; lastSeenTime = Time.time; }
                 else if (Time.time - lastSeenTime > hoverGrace) hovered = null;
 
+                // 🔊 새 별을 가리킨 순간 한 번
+                if (hovered != null && hovered != lastHovered) PlaySfx(hoverClip);
+                lastHovered = hovered;
+
                 // 별을 가리킨 상태에서 주먹을 '새로' 쥐었을 때만 잡기 시작
                 if (fistDown && hovered != null)
                 {
                     held = hovered;
                     stars[held].front = ComputeFront(held);
+                    StartZoomSound(stars[held].progress);   // 🔊 확대 시작
                 }
             }
             else if (!isFist)
             {
                 held = null;             // 중간에 손을 펴면 놓기
+                StopZoomSound();         // 🔊 확대 소리 부드럽게 끄고
+                PlaySfx(releaseClip);    // 🔊 놓는 소리
             }
         }
         fistDown = false;
@@ -192,6 +217,8 @@ public class StarGrab : MonoBehaviour
         {
             selected = held;
             held = null;
+            StopZoomSound();             // 🔊 확대 소리 정리
+            PlayPersistent(selectClip);  // 🔊 선택 완료 (씬이 바뀌어도 끝까지 재생)
             Debug.Log(selected.name + " 선택 완료!");
 
             // 별에 StarWord가 붙어 있으면 그쪽에 알려서 단어 공간으로 넘어감 (이후 손을 펴도 놓지 않음)
@@ -201,6 +228,8 @@ public class StarGrab : MonoBehaviour
                 selected.gameObject.SendMessage("OnStarSelected", SendMessageOptions.DontRequireReceiver);
             }
         }
+
+        UpdateZoomSound();
 
         // 6) 커서 표시 (주먹을 쥐고 있으면 살짝 작아져서 '꾹' 누르는 느낌)
         if (cursor)
@@ -295,6 +324,63 @@ public class StarGrab : MonoBehaviour
     }
 
     float Dist(int a, int b) => Vector2.Distance(hand[a], hand[b]);
+
+    // ── 효과음 ──
+    AudioSource MakeSource()
+    {
+        var a = gameObject.AddComponent<AudioSource>();
+        a.playOnAwake = false;
+        a.spatialBlend = 0f;     // 2D 소리 (거리와 상관없이 같은 크기)
+        return a;
+    }
+
+    void PlaySfx(AudioClip clip)
+    {
+        if (clip && sfx) sfx.PlayOneShot(clip, sfxVolume);
+    }
+
+    // 확대 소리: 별이 이미 조금 커져 있으면 그만큼 뒤에서부터 이어서 재생
+    void StartZoomSound(float progress)
+    {
+        if (!grabClip || !zoomSrc) return;
+        zoomFading = false;
+        zoomSrc.clip = grabClip;
+        zoomSrc.volume = sfxVolume;
+        zoomSrc.pitch = 1f;
+        zoomSrc.time = Mathf.Clamp(progress * grabClip.length, 0f, grabClip.length - 0.01f);
+        zoomSrc.Play();
+    }
+
+    void StopZoomSound()
+    {
+        if (zoomSrc && zoomSrc.isPlaying) zoomFading = true;
+    }
+
+    void UpdateZoomSound()
+    {
+        if (!zoomSrc || !zoomSrc.isPlaying) return;
+        if (zoomFading)
+        {
+            zoomSrc.volume = Mathf.MoveTowards(zoomSrc.volume, 0f, Time.deltaTime / 0.15f);   // 0.15초 동안 줄어듦
+            if (zoomSrc.volume <= 0f) { zoomSrc.Stop(); zoomFading = false; }
+        }
+        else if (risePitch && held != null)
+        {
+            zoomSrc.pitch = Mathf.Lerp(0.9f, 1.15f, stars[held].progress);
+        }
+    }
+
+    // 별 씬이 꺼져도 끊기지 않게, 씬과 상관없는 임시 스피커에서 재생
+    void PlayPersistent(AudioClip clip)
+    {
+        if (!clip) return;
+        var go = new GameObject("[별말씀] 선택 효과음");
+        DontDestroyOnLoad(go);
+        var a = go.AddComponent<AudioSource>();
+        a.spatialBlend = 0f;
+        a.PlayOneShot(clip, sfxVolume);
+        Destroy(go, clip.length + 0.1f);
+    }
 
     // 떨림 보정 필터 (1€ 필터)
     class OneEuro

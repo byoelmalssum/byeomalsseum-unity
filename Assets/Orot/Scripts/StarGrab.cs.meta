@@ -1,2 +1,17 @@
 fileFormatVersion: 2
 guid: ffa480a1f3ca163489b8bda451bed01c
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - cam: {instanceID: 0}
+  - cursor: {instanceID: 0}
+  - hoverClip: {instanceID: 0}
+  - grabClip: {fileID: 8300000, guid: f974791024b4bc54198e43de5bccaecb, type: 3}
+  - releaseClip: {instanceID: 0}
+  - selectClip: {fileID: 8300000, guid: 8214dfde1ff89c04fab038e4f3d21386, type: 3}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

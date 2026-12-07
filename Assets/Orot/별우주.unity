@@ -869,6 +869,12 @@ MonoBehaviour:
   handLostGrace: 0.3
   minCutoff: 1
   beta: 3
+  hoverClip: {fileID: 0}
+  grabClip: {fileID: 8300000, guid: f974791024b4bc54198e43de5bccaecb, type: 3}
+  releaseClip: {fileID: 0}
+  selectClip: {fileID: 8300000, guid: 8214dfde1ff89c04fab038e4f3d21386, type: 3}
+  sfxVolume: 0.8
+  risePitch: 1
 --- !u!4 &1067615674
 Transform:
   m_ObjectHideFlags: 0
