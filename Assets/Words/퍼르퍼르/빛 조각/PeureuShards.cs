@@ -17,6 +17,10 @@ using UnityEngine.InputSystem;
 [PeureuShardsWord("퍼르퍼르")]
 public class PeureuShards : PeureuShardsBase
 {
+    [Header("걷기")]
+    [Tooltip("퍼르퍼르 공간에서 걷는 빠르기 (m/초). 체험 카메라 기본은 3")] public float walkSpeed = 6f;
+    [Tooltip("Shift를 누르면 몇 배")] public float runMultiplier = 2f;
+
     [Header("마지막 조각: 손 인식 (MediaPipe)")]
     [Tooltip("켜면 웹캠으로 손을 인식. 웹캠이 없으면 키보드로")] public bool useHand = true;
     [Tooltip("마지막 조각 동안 오른쪽 아래에 내 모습(웹캠) 보여 주기")] public bool showCamera = true;
@@ -34,6 +38,13 @@ public class PeureuShards : PeureuShardsBase
     [Tooltip("손 움직임이 이보다 느리면 '가만히'")] public float stillMove = 0.18f;
     [Tooltip("가만히 받치면 내려앉기까지 (초)")] public float landSeconds = 2.2f;
     [Tooltip("손바닥 위치가 화면 앞쪽 몇 m인지")] public float palmDepth = 1.6f;
+
+    // 이 공간에서만 걷는 속도를 올림 (씬·공용 코드는 그대로, 다른 공간엔 영향 없음)
+    protected override void Start()
+    {
+        base.Start();
+        if (ec) { ec.moveSpeed = walkSpeed; ec.fastMultiplier = runMultiplier; }
+    }
 
     protected override void ApplyDefaults()
     {
@@ -108,6 +119,7 @@ public class PeureuShards : PeureuShardsBase
         MakePetals(last.t);
         if (useHand) PeureuHand.Begin();
         if (showCamera) MakePreview();
+        MakeGuide();
         yield break;
     }
 
@@ -297,6 +309,7 @@ public class PeureuShards : PeureuShardsBase
         }
 
         UpdatePreview(cam);
+        UpdateGuide();
     }
 
     // 손으로 하는 동안은 걸어서 움직이지 않음 (둘러보기만)
@@ -310,6 +323,7 @@ public class PeureuShards : PeureuShardsBase
         step = Step.끝;
         PeureuHand.End();
         if (preview) Destroy(preview);
+        if (guide) Destroy(guide);
         if (petals) petals.Stop(true, ParticleSystemStopBehavior.StopEmitting);
     }
 
@@ -421,6 +435,90 @@ public class PeureuShards : PeureuShardsBase
             cursor.rectTransform.anchoredPosition = local + canvasRt.rect.size * 0.5f;
             cursor.color = new Color(1f, 0.85f, 0.95f, step == Step.떨림 ? 0.75f : 0.45f);
         }
+    }
+
+    // ───────────────────────────── 아래쪽: 지금 할 동작 안내 (단계 · 동작 설명 · 진행 막대)
+    GameObject guide;
+    Text guideTitle, guideBody, guideBarLabel;
+    RectTransform guideBar, guideFill;
+
+    void MakeGuide()
+    {
+        guide = new GameObject("[실행 중] 동작 안내", typeof(Canvas), typeof(CanvasScaler));
+        guide.transform.SetParent(transform, false);
+        var cv = guide.GetComponent<Canvas>(); cv.renderMode = RenderMode.ScreenSpaceOverlay; cv.sortingOrder = 94;
+        var sc = guide.GetComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1920, 1080); sc.matchWidthOrHeight = 0.5f;
+        var font = Resources.Load<Font>("Fonts/Pretendard-SemiBold");
+        if (!font) font = Font.CreateDynamicFontFromOSFont("Malgun Gothic", 28);
+
+        var panel = NewImage("판", guide.transform, new Color(0.04f, 0.03f, 0.09f, 0.72f)).rectTransform;
+        panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0.5f, 0f); // 화면 아래 가운데 (꽃잎·손이 보이는 가운데를 가리지 않게)
+        panel.anchoredPosition = new Vector2(-120, 28); panel.sizeDelta = new Vector2(1000, 196);
+        var stripe = NewImage("띠", panel, new Color(1f, 0.72f, 0.86f, 0.95f)).rectTransform;
+        stripe.anchorMin = new Vector2(0f, 1f); stripe.anchorMax = new Vector2(1f, 1f); stripe.pivot = new Vector2(0.5f, 1f);
+        stripe.sizeDelta = new Vector2(0, 5); stripe.anchoredPosition = Vector2.zero;
+
+        guideTitle = GuideText(panel, font, 34, new Vector2(0, -18), new Vector2(940, 46), new Color(1f, 0.86f, 0.93f));
+        guideBody = GuideText(panel, font, 25, new Vector2(0, -66), new Vector2(940, 80), Color.white);
+        guideBody.lineSpacing = 1.1f;
+
+        guideBar = NewImage("진행 막대", panel, new Color(1f, 1f, 1f, 0.15f)).rectTransform;
+        guideBar.anchorMin = guideBar.anchorMax = new Vector2(0.5f, 0f); guideBar.pivot = new Vector2(0.5f, 0f);
+        guideBar.anchoredPosition = new Vector2(110, 22); guideBar.sizeDelta = new Vector2(620, 16);
+        guideFill = NewImage("채움", guideBar, new Color(1f, 0.72f, 0.86f, 1f)).rectTransform;
+        guideFill.anchorMin = Vector2.zero; guideFill.anchorMax = new Vector2(0f, 1f); guideFill.pivot = new Vector2(0f, 0.5f);
+        guideFill.offsetMin = guideFill.offsetMax = Vector2.zero;
+        guideBarLabel = GuideText(panel, font, 21, new Vector2(-330, -158), new Vector2(240, 30), new Color(1f, 1f, 1f, 0.8f));
+        guideBarLabel.alignment = TextAnchor.MiddleRight;
+        UpdateGuide();
+    }
+
+    static Text GuideText(Transform parent, Font font, int size, Vector2 pos, Vector2 box, Color c)
+    {
+        var t = new GameObject("글", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+        t.transform.SetParent(parent, false);
+        var r = t.rectTransform; r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 1f);
+        r.anchoredPosition = pos; r.sizeDelta = box;
+        t.font = font; t.fontSize = size; t.color = c; t.alignment = TextAnchor.MiddleCenter;
+        t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow; t.raycastTarget = false;
+        return t;
+    }
+
+    void UpdateGuide()
+    {
+        if (!guide) return;
+        bool hand = HandOn;
+        string title = "", body = "", bar = ""; float prog = -1f;
+        switch (step)
+        {
+            case Step.기다림:
+                title = "마지막 꽃잎 찾기";
+                body = "W·A·S·D로 걸어서 높이 떠 있는 분홍 꽃잎 가까이 가세요\n(Shift를 누르고 있으면 빨리 걸어요)";
+                break;
+            case Step.부르기:
+                title = "① 살살 부채질해서 꽃잎 부르기";
+                body = hand ? "손바닥을 펴서 카메라 쪽으로 들고, 좌우로 천천히 흔들어요\n1초에 한두 번 왕복 · 너무 빨리 흔들면 꽃잎이 날아가요"
+                            : "F 키를 톡, 톡 천천히 눌러요 (1초에 두세 번)\n너무 빨리 누르면 꽃잎이 날아가요";
+                bar = "꽃잎이 오는 중"; prog = call;
+                break;
+            case Step.받기:
+                title = "② 손바닥으로 꽃잎 받기";
+                body = hand ? "손바닥을 위로 펴고 화면 가운데 아래쪽에 두세요\n움직이지 말고 2초 동안 가만히 있으면 꽃잎이 내려앉아요"
+                            : "G 키를 꾹 누르고 있어요\n떼지 말고 2초 동안 기다리면 꽃잎이 내려앉아요";
+                bar = "내려앉는 중"; prog = land;
+                break;
+            case Step.떨림:
+                title = "③ 살며시 주먹 쥐어 잡기";
+                body = hand ? "꽃잎이 손 위에서 퍼르르 떨고 있어요\n손가락을 천천히 오므려 주먹을 꼭 쥐세요 (손을 크게 움직이면 날아가요)"
+                            : "꽃잎이 손 위에서 퍼르르 떨고 있어요\nSpace 키를 눌러 잡아요";
+                break;
+            default:
+                guide.SetActive(false); return;
+        }
+        guideTitle.text = title; guideBody.text = body;
+        bool showBar = prog >= 0f;
+        guideBar.gameObject.SetActive(showBar); guideBarLabel.gameObject.SetActive(showBar);
+        if (showBar) { guideFill.anchorMax = new Vector2(Mathf.Clamp01(prog), 1f); guideBarLabel.text = bar; }
     }
 
     float waveCache; int waveFrame = -1;
