@@ -18,7 +18,8 @@ public class SalcheonShards : SalcheonShardsBase
     [Header("마지막 조각: 몸으로 헤치기 (MediaPipe)")]
     [Tooltip("켜면 웹캠으로 몸 동작을 인식해서 눈보라를 뚫음. 웹캠이 없으면 그냥 키보드로")] public bool usePose = true;
     [Tooltip("마지막 조각 동안 오른쪽 아래에 내 모습(웹캠) 보여 주기")] public bool showCamera = true;
-    [Tooltip("한 번 헤칠 때 나아가는 거리 (m)")] public float strokeDistance = 3.2f;
+    [Tooltip("한 번 헤칠 때 나아가는 거리 (m)")] public float strokeDistance = 4.5f;
+    [Tooltip("눈보라가 밀어내는 힘 전체 배율 (1 = 원래, 작을수록 덜 밀림)")] [Range(0f, 1.5f)] public float pushScale = 0.35f;
     [Tooltip("팔로 얼굴을 가리면 돌풍을 이만큼 막음 (0~1)")] [Range(0f, 1f)] public float guardBlock = 0.85f;
     [Tooltip("몸 인식 중엔 눈보라 안에서 키보드로 앞으로 못 감 (몸으로만)")] public bool poseOnlyInStorm = true;
 
@@ -122,7 +123,7 @@ public class SalcheonShards : SalcheonShardsBase
         if (close > 0f && !Paused)
         {
             bool guarded = pose && SalcheonPose.Guard;
-            float push = (pushBase + gustExtra * gustK) * Mathf.Lerp(0.5f, 1.1f, close) * (guarded ? 1f - guardBlock : 1f);
+            float push = (pushBase + gustExtra * gustK) * Mathf.Lerp(0.5f, 1.1f, close) * (guarded ? 1f - guardBlock : 1f) * pushScale;
             cam.position += away * push * Time.deltaTime;
             shake += Random.insideUnitSphere * 0.05f * (close + gustK) * (guarded ? 0.3f : 1f);
 
