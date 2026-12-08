@@ -1119,6 +1119,77 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 20901588}
   m_Mesh: {fileID: 4300000, guid: 67b71d37b77bdc7429d8bb0a025ed4c2, type: 2}
+--- !u!1 &21860074
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 21860075}
+  - component: {fileID: 21860076}
+  m_Layer: 0
+  m_Name: "\uBE5B \uC870\uAC01 \uBAA8\uC73C\uAE30 (\uC124\uC815)"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &21860075
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 21860074}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1962688763}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &21860076
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 21860074}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fed736e0e51a4c0b9ed512eb9b773aff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SalcheonShards
+  word: "\uC0B4\uCC9C\uC2A4\uB7FD\uB2E4"
+  meaning: "\uC300\uC300\uD558\uACE0 \uB9E4\uC12D\uB2E4"
+  shardColor: {r: 0.55, g: 0.85, b: 1, a: 1}
+  shardGlow: 4
+  collectRadius: 3.5
+  shardHeight: 2.2
+  minFromStart: 12
+  seed: 11
+  randomEachPlay: 0
+  beams: 1
+  showMarker: 1
+  grayDarkness: 0.45
+  stormRadius: 16
+  pushBase: 1.6
+  gustExtra: 3.4
+  gustEvery: {x: 3.5, y: 6}
+  gustSeconds: 1.4
+  lastSpot: {fileID: 0}
+  finaleSeconds: 7
+  lockEndUntilComplete: 1
+  collectClip: {fileID: 0}
+  lightClip: {fileID: 0}
+  shatterClip: {fileID: 0}
+  windClip: {fileID: 0}
+  finaleClip: {fileID: 0}
+  volume: 0.7
+  ws: {fileID: 1238794924}
 --- !u!1 &22117328
 GameObject:
   m_ObjectHideFlags: 0
@@ -43832,6 +43903,8 @@ MonoBehaviour:
   neonOnSeconds: 2.5
   neonFlicker: 1
   flickerRate: 0.23
+  lightGated: 0
+  grayDarkness: 0.45
 --- !u!114 &1193759667
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -72280,6 +72353,7 @@ Transform:
   - {fileID: 120639130}
   - {fileID: 1604606265}
   - {fileID: 1193759665}
+  - {fileID: 21860075}
   m_Father: {fileID: 1238794925}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1963620959

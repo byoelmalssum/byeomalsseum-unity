@@ -48,6 +48,24 @@ public class SalcheonFrost : MonoBehaviour
     readonly List<Neon> neons = new List<Neon>();
     static readonly int ColorId = Shader.PropertyToID("_BaseColor");
 
+    // ⑤ 빛 조각 모으기(SalcheonShards)와 연동: 켜면 자모가 흑백으로 꺼져 있다가, 조각을 넣은 자모만 색·네온이 켜짐
+    [HideInInspector] public bool lightGated;
+    public bool Running { get { return started; } }
+    [HideInInspector] public float grayDarkness = 0.45f;
+    readonly Dictionary<Renderer, float> lit = new Dictionary<Renderer, float>();
+    public void SetLit(Renderer r, float v) { if (r) lit[r] = v; }
+    float Lit(Renderer r)
+    {
+        if (!lightGated) return 1f;
+        float v;
+        return r && lit.TryGetValue(r, out v) ? v : 1f;
+    }
+    public static Color Gray(Color c, float dark)
+    {
+        float l = (0.3f * c.r + 0.59f * c.g + 0.11f * c.b) * Mathf.Lerp(1f, 0.25f, dark);
+        return new Color(l * 0.94f, l * 0.97f, l * 1.04f, c.a);
+    }
+
     WordSpace ws;
     readonly List<(Transform t, Vector3 scale)> growing = new List<(Transform, Vector3)>();
 
@@ -143,9 +161,12 @@ public class SalcheonFrost : MonoBehaviour
     void BuildNeon()
     {
         if (ws == null) return;
-        var sh = Shader.Find("Universal Render Pipeline/Unlit");
-        if (sh == null) return;
-        var mat = new Material(sh) { name = "네온 테두리 (플레이용)" };
+        // 빌드에서도 셰이더가 빠지지 않게 Resources에 둔 재질을 먼저 씀
+        var res = Resources.Load<Material>("살천 빛 조각/네온");
+        var sh = res ? null : Shader.Find("Universal Render Pipeline/Unlit");
+        if (res == null && sh == null) return;
+        var mat = res ? new Material(res) : new Material(sh);
+        mat.name = "네온 테두리 (플레이용)";
         if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 1f); // 앞면 숨김
         float th = ws.strokeThickness, dp = ws.strokeDepth;
         var order = new List<JamoPiece>(ws.Pieces);
@@ -188,6 +209,7 @@ public class SalcheonFrost : MonoBehaviour
         foreach (var n in neons)
         {
             if (!n.r) continue;
+            if (!n.on && lightGated) n.on = true; // 조각 모으기 중엔 '켜짐' 여부를 조각이 정함
             if (!n.on)
             {
                 if (t < n.onAt) continue;
@@ -210,6 +232,7 @@ public class SalcheonFrost : MonoBehaviour
             }
             if (t < n.flickerUntil)
                 k *= Mathf.PerlinNoise(t * 35f, n.onAt) > 0.5f ? 1f : Random.Range(0f, 0.15f);
+            if (lightGated) k *= Lit(n.letter);
             SetNeon(n.r, k);
         }
     }
@@ -233,15 +256,21 @@ public class SalcheonFrost : MonoBehaviour
             }
             j.glow = Mathf.Lerp(j.glow, targetGlow, 1f - Mathf.Exp(-2f * dt));
 
+            float L = Lit(j.r), Lc = Mathf.Clamp01(L);
             j.r.GetPropertyBlock(block);
-            if (j.hasBase && frostJamo)
+            if (j.hasBase && (frostJamo || lightGated))
             {
-                Color c = Color.Lerp(j.baseColor, frostTint, frostAmount * j.frost);
+                Color c = frostJamo ? Color.Lerp(j.baseColor, frostTint, frostAmount * j.frost) : j.baseColor;
                 c.a = j.baseColor.a;
+                if (lightGated) c = Color.Lerp(Gray(c, grayDarkness), c, Lc);
                 block.SetColor(BaseColorId, c);
             }
-            if (j.hasEmission && proximityGlow)
-                block.SetColor(EmissionId, j.baseEmission + glowColor * (glowStrength * j.glow));
+            if (j.hasEmission && (proximityGlow || lightGated))
+            {
+                Color e = j.baseEmission + (proximityGlow ? glowColor * (glowStrength * j.glow) : Color.black);
+                if (lightGated) e = e * Lc + glowColor * Mathf.Max(0f, L - 1f) * 1.5f; // 켜지는 순간 번쩍
+                block.SetColor(EmissionId, e);
+            }
             j.r.SetPropertyBlock(block);
         }
     }
