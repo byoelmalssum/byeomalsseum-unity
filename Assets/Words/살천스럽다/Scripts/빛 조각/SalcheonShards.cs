@@ -15,6 +15,13 @@ public class SalcheonShards : SalcheonShardsBase
     [Tooltip("돌풍 간격 (초)")] public Vector2 gustEvery = new Vector2(3.5f, 6f);
     [Tooltip("돌풍 길이 (초)")] public float gustSeconds = 1.4f;
 
+    [Header("마지막 조각: 몸으로 헤치기 (MediaPipe)")]
+    [Tooltip("켜면 MediaPipe~/실행.bat 신호를 받아서 몸 동작으로 눈보라를 뚫음. 신호가 없으면 그냥 키보드로")] public bool usePose = true;
+    public int posePort = 5065;
+    [Tooltip("한 번 헤칠 때 나아가는 거리 (m)")] public float strokeDistance = 3.2f;
+    [Tooltip("팔로 얼굴을 가리면 돌풍을 이만큼 막음 (0~1)")] [Range(0f, 1f)] public float guardBlock = 0.85f;
+    [Tooltip("몸 인식 중엔 눈보라 안에서 키보드로 앞으로 못 감 (몸으로만)")] public bool poseOnlyInStorm = true;
+
     protected override void ApplyDefaults()
     {
         word = "살천스럽다"; meaning = "쌀쌀하고 매섭다";
@@ -38,11 +45,17 @@ public class SalcheonShards : SalcheonShardsBase
     AudioSource wind;
     Volume gustVolume;
     float fogExtra, gustK, gustNext, gustUntil, lastFx;
+    int lastStrokes = -1;
+    float strokeLeft, poseMsgAt;
+    bool hasPrev, storyShown, wasPose;
+    Vector3 prevCam;
+    AudioClip swoosh;
 
     protected override void OnResourcesReady()
     {
         wind = gameObject.AddComponent<AudioSource>(); wind.playOnAwake = false; wind.loop = true; wind.spatialBlend = 0f; wind.volume = 0f;
         wind.clip = SalcheonSounds.Noise("눈보라", 4f, 0.08f, 0f, 0f, true, 5);
+        swoosh = SalcheonSounds.Noise("헤치기", 0.5f, 0.3f, 0.03f, 6f, false, 9);
         foreach (var v in FindObjectsByType<Volume>(FindObjectsSortMode.None))
             if (v.name.Contains("돌풍")) { gustVolume = v; break; }
     }
@@ -50,6 +63,7 @@ public class SalcheonShards : SalcheonShardsBase
     protected override IEnumerator FinalChallenge(Shard last)
     {
         gustNext = Time.time + 2f;
+        if (usePose) { SalcheonPose.Port = posePort; SalcheonPose.Begin(); }
         MakeStorm(last.t.position);
         wind.Play();
         yield break;
@@ -63,17 +77,64 @@ public class SalcheonShards : SalcheonShardsBase
         gustK = Mathf.MoveTowards(gustK, gTarget, Time.deltaTime * (gTarget > gustK ? 4f : 1.5f));
 
         Vector3 d = cam.position - lastShard.t.position; d.y = 0;
-        float dist = d.magnitude;
+        float dist = Mathf.Max(d.magnitude, 0.01f);
+        Vector3 away = d / dist, toward = -away;
         float close = dist < stormRadius ? 1f - Mathf.InverseLerp(collectRadius, stormRadius, dist) : 0f;
         float fx = Mathf.Clamp01(close * (0.55f + 0.45f * gustK) + (dist < stormRadius * 2f ? 0.15f : 0f));
-        if (close > 0f && !Paused && dist > 0.01f)
+        bool pose = usePose && SalcheonPose.Connected;
+        if (usePose && pose != wasPose)
         {
-            float push = (pushBase + gustExtra * gustK) * Mathf.Lerp(0.5f, 1.1f, close);
-            cam.position += d / dist * push * Time.deltaTime;
-            shake = Random.insideUnitSphere * 0.05f * (close + gustK);
-            if (!MessageShowing) ShowMessage("매서운 눈보라! W를 꾹 누르고, Shift로 힘껏 나아가세요", 3f);
+            wasPose = pose;
+            Debug.Log("[살천 몸 인식] " + (pose ? "연결됨" : "끊김"));
+            ShowMessage(pose ? "몸 인식 연결됨!\n두 팔을 앞으로 모았다가 활짝 벌려서 조각 쪽으로 나아가세요" : "몸 인식이 끊겼어요 (키보드로 진행)", 4f);
+            poseMsgAt = t + 4f; storyShown = pose;
+        }
+
+        // 몸 인식 중: 눈보라 안에서는 키보드로 앞으로 가는 만큼 되돌림 → 몸으로만 나아감
+        if (pose && poseOnlyInStorm && close > 0f && hasPrev)
+        {
+            Vector3 mv = cam.position - prevCam; mv.y = 0;
+            float f = Vector3.Dot(mv, toward);
+            if (f > 0f) cam.position -= toward * f;
+        }
+
+        // 헤치기 → 앞으로 쭉
+        if (pose)
+        {
+            int n = SalcheonPose.Strokes;
+            if (lastStrokes >= 0 && n > lastStrokes && !Paused)
+            {
+                strokeLeft += strokeDistance * (n - lastStrokes);
+                Debug.Log("[살천 몸 인식] 헤치기 " + n);
+                Play(swoosh, 0.9f, Random.Range(0.9f, 1.15f));
+                shake = Random.insideUnitSphere * 0.08f;
+            }
+            lastStrokes = n;
+        }
+        if (strokeLeft > 0f && !Paused)
+        {
+            float step = Mathf.Min(strokeLeft, (strokeLeft * 5f + 1.5f) * Time.deltaTime);
+            cam.position += toward * step;
+            strokeLeft -= step;
+        }
+
+        if (close > 0f && !Paused)
+        {
+            bool guarded = pose && SalcheonPose.Guard;
+            float push = (pushBase + gustExtra * gustK) * Mathf.Lerp(0.5f, 1.1f, close) * (guarded ? 1f - guardBlock : 1f);
+            cam.position += away * push * Time.deltaTime;
+            shake += Random.insideUnitSphere * 0.05f * (close + gustK) * (guarded ? 0.3f : 1f);
+
+            if (pose)
+            {
+                if (!storyShown) { storyShown = true; ShowMessage("일어나서 두 팔을 앞으로 모았다가 활짝!\n눈보라를 헤치며 나아가세요", 4f); poseMsgAt = t + 4f; }
+                else if (t > poseMsgAt && gustK > 0.3f && !guarded) { ShowMessage("돌풍이에요! 팔로 얼굴을 가리세요!", 1.2f); poseMsgAt = t + 1.6f; }
+                else if (t > poseMsgAt && gustK < 0.1f && t > gustNext - 1.2f) { ShowMessage("돌풍이 와요…!", 1f); poseMsgAt = t + 1.4f; }
+            }
+            else if (!MessageShowing) ShowMessage("매서운 눈보라! W를 꾹 누르고, Shift로 힘껏 나아가세요", 3f);
         }
         SetFx(fx);
+        prevCam = cam.position; hasPrev = true;
     }
 
     void SetFx(float k)
