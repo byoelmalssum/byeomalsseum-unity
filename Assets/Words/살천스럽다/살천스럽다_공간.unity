@@ -1192,7 +1192,7 @@ MonoBehaviour:
   gustEvery: {x: 3.5, y: 6}
   gustSeconds: 1.4
   usePose: 1
-  showCamera: 0
+  showCamera: 1
   strokeDistance: 4.5
   pushScale: 0.35
   guardBlock: 0.85
