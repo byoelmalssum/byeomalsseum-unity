@@ -539,7 +539,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ReceiptSceneController
   firstImpression: {fileID: 1700004433}
-  universeScene: "\uBCC4\uC6B0\uC8FC"
+  universeScene: "\uD589\uC131\uC6B0\uC8FC"
   testWord: "\uAE38\uCC28\uB2E4"
   words:
   - word: "\uAE38\uCC28\uB2E4"
@@ -611,6 +611,86 @@ MonoBehaviour:
     color: {r: 0.9098039, g: 0.7607843, b: 0.47843137, a: 1}
   - name: "\uACE0\uC694\uD568"
     color: {r: 0.43137255, g: 0.49803922, b: 0.8784314, a: 1}
+  malsseumiDefault: {fileID: 0}
+  malsseumiHappy: {fileID: 0}
+  malsseumiSurprised: {fileID: 0}
+  malsseumiSad: {fileID: 0}
+  malsseumiMoved: {fileID: 0}
+  reactions:
+  - feeling: "\uC124\uB818"
+    face: 1
+    move: 2
+    line: "\uB450\uADFC\uB450\uADFC! \uB098\uB3C4 \uC124\uB808!"
+    sprite: {fileID: 0}
+  - feeling: "\uAC00\uBCBC\uC6C0"
+    face: 1
+    move: 3
+    line: "\uBAB8\uC774 \uB465\uC2E4 \uB5A0\uC624\uB974\uB294 \uAC83 \uAC19\uC544~"
+    sprite: {fileID: 0}
+  - feeling: "\uC11C\uB298\uD568"
+    face: 2
+    move: 1
+    line: "\uC73C\uC2AC\uC73C\uC2AC\u2026 \uB098\uB3C4 \uBAB8\uC774 \uB5A8\uB824!"
+    sprite: {fileID: 0}
+  - feeling: "\uC4F8\uC4F8\uD568"
+    face: 3
+    move: 4
+    line: "\uC870\uAE08 \uC678\uB85C\uC6B4 \uB290\uB08C\uC774\uAD6C\uB098\u2026"
+    sprite: {fileID: 0}
+  - feeling: "\uD48D\uC131\uD568"
+    face: 4
+    move: 5
+    line: "\uB9C8\uC74C\uC774 \uAC00\uB4DD \uCC28\uC624\uB974\uB294 \uB290\uB08C!"
+    sprite: {fileID: 0}
+  - feeling: "\uB0A0\uCE74\uB85C\uC6C0"
+    face: 2
+    move: 1
+    line: "\uC557, \uB530\uB054\uD574!"
+    sprite: {fileID: 0}
+  - feeling: "\uC815\uACA8\uC6C0"
+    face: 1
+    move: 5
+    line: "\uD5E4\uD5E4, \uD3EC\uADFC\uD558\uACE0 \uC815\uB2E4\uC6CC"
+    sprite: {fileID: 0}
+  - feeling: "\uC0DD\uB3D9\uAC10"
+    face: 1
+    move: 2
+    line: "\uC640! \uD798\uC774 \uB9C9 \uC19F\uC544\uB098!"
+    sprite: {fileID: 0}
+  - feeling: "\uC544\uB291\uD568"
+    face: 4
+    move: 5
+    line: "\uD3ED \uC548\uAE30\uACE0 \uC2F6\uC740 \uB290\uB08C\uC774\uC57C"
+    sprite: {fileID: 0}
+  - feeling: "\uACE0\uC694\uD568"
+    face: 0
+    move: 3
+    line: "\uC27F\u2026 \uC870\uC6A9\uD558\uACE0 \uCC28\uBD84\uD574"
+    sprite: {fileID: 0}
+  placeholderText: "\uC608) \uBC14\uB78C\uC5D0 \uB0A0\uB9AC\uB294 \uBE68\uB798 \uAC19\uC544"
+  allowSkip: 1
+  bannedWords:
+  - "\uC2DC\uBC1C"
+  - "\uC528\uBC1C"
+  - "\uC528\uBE68"
+  - "\u3145\u3142"
+  - "\u3146\u3142"
+  - "\uBCD1\uC2E0"
+  - "\u3142\u3145"
+  - "\uC886"
+  - "\uC874\uB098"
+  - "\uC878\uB77C"
+  - "\uAC1C\uC0C8"
+  - "\uC0C8\uB07C"
+  - "\u3145\u3132"
+  - "\uBBF8\uCE5C\uB188"
+  - "\uBBF8\uCE5C\uB144"
+  - "\uAEBC\uC838"
+  - "\uB2E5\uCCD0"
+  - fuck
+  - shit
+  dwellSeconds: 0
+  typeSpeed: 28
 --- !u!4 &1700004434
 Transform:
   m_ObjectHideFlags: 0
