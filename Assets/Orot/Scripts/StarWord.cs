@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using Byeolmalsseum;
 
@@ -14,6 +15,12 @@ public class StarWord : MonoBehaviour
     public string word = "길차다";
     [Tooltip("넘어갈 단어 공간 씬 이름 (Build Profiles의 Scene List에 있어야 함)")]
     public string sceneName = "길차다_공간";
+
+    [Header("더미 별 (체험 불가)")]
+    [Tooltip("켜면 잡을 수는 있지만 공간으로 넘어가지 않고 안내 문구만 뜸")]
+    public bool locked = false;
+    [TextArea] public string lockedMessage = "아직 열리지 않은 별이에요\n이 말의 공간은 곧 열릴 예정이에요";
+    [Tooltip("안내 문구가 떠 있는 시간 (초)")] public float messageSeconds = 2.5f;
 
     [Header("별 모양")]
     [Tooltip("별 상태에서 글자 가로 길이 (별 크기 기준)")]
@@ -142,6 +149,7 @@ public class StarWord : MonoBehaviour
     void OnStarSelected()
     {
         if (started) return;
+        if (locked) { StartCoroutine(ShowLockedMessage()); return; }
         if (!Application.CanStreamedLevelBeLoaded(sceneName))
         {
             Debug.LogError($"'{sceneName}' 씬을 찾을 수 없어요. File > Build Profiles > Scene List에 추가했는지, 이름이 맞는지 확인하세요.");
@@ -275,6 +283,53 @@ public class StarWord : MonoBehaviour
         if (glyph) Destroy(glyph.gameObject);
         yield return SceneManager.UnloadSceneAsync(starScene);
         Destroy(runner.gameObject);
+    }
+
+    // ───────── 더미 별 안내 문구 (화면 아래 가운데, 서서히 나타났다 사라짐)
+    static GameObject messageCanvas;
+    static Text messageText;
+    static CanvasGroup messageGroup;
+    static int messageToken;
+
+    IEnumerator ShowLockedMessage()
+    {
+        if (messageCanvas == null)
+        {
+            messageCanvas = new GameObject("[별말씀] 안내 문구", typeof(Canvas), typeof(CanvasScaler), typeof(CanvasGroup));
+            var c = messageCanvas.GetComponent<Canvas>();
+            c.renderMode = RenderMode.ScreenSpaceOverlay; c.sortingOrder = 500;
+            var sc = messageCanvas.GetComponent<CanvasScaler>();
+            sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1920, 1080);
+            messageGroup = messageCanvas.GetComponent<CanvasGroup>();
+            messageGroup.blocksRaycasts = false; messageGroup.interactable = false;
+
+            var bg = new GameObject("배경", typeof(Image)).GetComponent<Image>();
+            bg.transform.SetParent(messageCanvas.transform, false);
+            bg.color = new Color(.02f, .04f, .1f, .65f);
+            var br = bg.rectTransform;
+            br.anchorMin = br.anchorMax = new Vector2(.5f, .18f);
+            br.sizeDelta = new Vector2(900, 150);
+
+            messageText = new GameObject("문구", typeof(Text)).GetComponent<Text>();
+            messageText.transform.SetParent(bg.transform, false);
+            var tr = messageText.rectTransform;
+            tr.anchorMin = Vector2.zero; tr.anchorMax = Vector2.one; tr.offsetMin = tr.offsetMax = Vector2.zero;
+            messageText.alignment = TextAnchor.MiddleCenter;
+            messageText.fontSize = 40; messageText.lineSpacing = 1.2f;
+            messageText.color = new Color(1f, .96f, .85f);
+            Font f = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Arial" }, 40);
+            messageText.font = f;
+        }
+        int token = ++messageToken;
+        messageText.text = lockedMessage;
+        messageCanvas.SetActive(true);
+
+        for (float t = 0; t < .3f; t += Time.deltaTime) { messageGroup.alpha = t / .3f; yield return null; }
+        messageGroup.alpha = 1;
+        yield return new WaitForSeconds(messageSeconds);
+        if (token != messageToken) yield break;      // 그 사이 다른 별을 또 잡았으면 그쪽에 맡김
+        for (float t = 0; t < .5f; t += Time.deltaTime) { messageGroup.alpha = 1 - t / .5f; yield return null; }
+        if (token == messageToken) messageCanvas.SetActive(false);
     }
 
     class Runner : MonoBehaviour { }
