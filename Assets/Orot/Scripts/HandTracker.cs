@@ -42,8 +42,27 @@ public class HandTracker : MonoBehaviour
     bool ready;
     Vector3[] lastHand;
 
+    /// 지금 켜져 있는 손 인식 (씬이 바뀌어도 하나만 계속 살아 있음)
+    public static HandTracker Instance { get; private set; }
+
+    // 씬마다 손 인식이 따로 있으면 웹캠을 두 번 열려다 실패해서 인식이 안 됨
+    // → 처음 켜진 하나만 남기고 씬이 바뀌어도 계속 씀
+    void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Instance.showPreview |= showPreview;
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+        transform.SetParent(null);
+        DontDestroyOnLoad(gameObject);
+    }
+
     IEnumerator Start()
     {
+        if (Instance != this) yield break;
         string path = Path.Combine(Application.streamingAssetsPath, modelFile);
         if (!File.Exists(path))
         {
@@ -127,6 +146,8 @@ public class HandTracker : MonoBehaviour
 
     void OnDestroy()
     {
+        if (Instance != this) return;
+        Instance = null;
         if (webcam != null) webcam.Stop();
         landmarker?.Close();
         if (frame) Destroy(frame);
