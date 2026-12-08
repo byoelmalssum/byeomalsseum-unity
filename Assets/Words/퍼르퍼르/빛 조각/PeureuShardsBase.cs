@@ -46,6 +46,7 @@ public abstract class PeureuShardsBase : MonoBehaviour
 
     [Header("끝")]
     [Tooltip("다 모은 뒤 첫인상 화면으로 넘어가기까지 (초)")] public float finaleSeconds = 7f;
+    [Tooltip("다 모았을 때 화면에 단어 뜻도 띄울지")] public bool showMeaning = false;
     [Tooltip("다 모으기 전엔 ESC 메뉴의 '체험 종료'를 숨김")] public bool lockEndUntilComplete = true;
 
     [Header("소리 (비워 두면 코드로 만든 소리)")]
@@ -524,7 +525,7 @@ public abstract class PeureuShardsBase : MonoBehaviour
         var sl = star.gameObject.AddComponent<Light>();
         sl.type = LightType.Point; sl.color = shardColor; sl.range = 120f; sl.intensity = 0f; sl.shadows = LightShadows.None;
 
-        title.text = word; subtitle.text = meaning + "\n\n별이 다시 빛나기 시작했어요";
+        title.text = word; subtitle.text = (showMeaning && meaning != "" ? meaning + "\n\n" : "") + "별이 다시 빛나기 시작했어요";
         StartCoroutine(FadeText(title, 0f, 1f, 1.5f, 1f));
         StartCoroutine(FadeText(subtitle, 0f, 0.9f, 1.5f, 1.8f));
 
