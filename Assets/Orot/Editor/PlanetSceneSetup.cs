@@ -88,6 +88,9 @@ public static class PlanetSceneSetup
             re.previewAsLatest = p.name == "길차다";   // 씬만 바로 플레이할 때 미리보기용
         }
 
+        // ── 전체 연출 (가까이 → 불 켜짐 → 뒤로 빠짐 → 고르기)
+        new GameObject("행성우주 연출").AddComponent<PlanetFinale>();
+
         EditorSceneManager.SaveScene(scene, ScenePath);
         Register();
         Debug.Log("[별말씀] 행성우주 씬을 만들었어요. 바로 플레이하면 길차다가 되찾은 행성으로 미리보기 돼요.");

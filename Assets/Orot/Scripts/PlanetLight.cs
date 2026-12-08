@@ -6,7 +6,7 @@ using UnityEngine.Events;
 // 행성 밝히기 (행성우주 씬)
 // 행성 모델에 붙이면 플레이할 때 상태에 따라:
 //   · 아직 못 되찾은 행성  → 빛을 잃은 흑백 행성
-//   · 방금 체험한 행성      → 모아 온 별빛들이 하나씩 날아와 닿을 때마다 색과 빛이 돌아오고, 다 닿으면 번쩍
+//   · 방금 체험한 행성      → 모아 온 별빛들이 반짝 나타났다가 곡선을 그리며 슉슉 행성 속으로, 다 들어가면 불이 켜지며 번쩍 + 후광
 //   · 전에 되찾은 행성      → 처음부터 빛나는 행성
 // 어떤 단어를 체험했는지는 단어 공간에서 PlanetJourney.FinishWord("단어", 별빛개수) 로 알려줌
 public class PlanetLight : MonoBehaviour
@@ -16,15 +16,16 @@ public class PlanetLight : MonoBehaviour
     public string[] words = { "길차다", "우북하다" };
     [Tooltip("행성우주 씬만 바로 플레이할 때, 이 행성을 '방금 되찾은 행성'으로 미리보기")]
     public bool previewAsLatest = false;
-    [Tooltip("미리보기 때 날아올 별빛 개수")] public int previewLights = 7;
+    [Tooltip("미리보기 때 날아올 별빛 개수")] public int previewLights = 5;
 
     [Header("빛을 잃은 모습")]
     [Tooltip("빛을 잃었을 때 밝기 (0 = 깜깜, 1 = 원래 밝기)")] [Range(0, 1)] public float dimness = .35f;
 
     [Header("별빛이 날아와 밝히기")]
     [Tooltip("씬이 시작되고 몇 초 뒤에 별빛이 날아오기 시작할지")] public float startDelay = 1.5f;
-    [Tooltip("별빛 하나가 날아가는 시간 (초)")] public float flySeconds = 1.6f;
-    [Tooltip("별빛들이 출발하는 간격 (초)")] public float interval = .45f;
+    [Tooltip("별빛들이 화면 앞에 반짝 나타나 있는 시간 (초)")] public float appearSeconds = .9f;
+    [Tooltip("별빛 하나가 행성까지 날아가는 시간 (초)")] public float flySeconds = .7f;
+    [Tooltip("별빛들이 출발하는 간격 (초)")] public float interval = .22f;
     public Color starlightColor = new Color(1f, .92f, .66f);
 
     [Header("다 밝혀졌을 때")]
@@ -36,12 +37,23 @@ public class PlanetLight : MonoBehaviour
     readonly List<MeshRenderer> rends = new List<MeshRenderer>();
     MaterialPropertyBlock mpb;
     float size = 1f, lit;          // lit: 0 = 흑백, 1 = 원래 색
-    Vector3 center;
+    Vector3 center, baseScale;
     static Material orbMat, trailMat, dustMat;
+
+    /// 이번에 별빛을 받아 불이 켜질 행성인지 (PlanetFinale가 확인)
+    public bool WillRestore =>
+        PlanetJourney.IsLatest(words) ||
+        (previewAsLatest && string.IsNullOrEmpty(PlanetJourney.Latest) && PlanetJourney.Restored.Count == 0);   // 미리보기는 아무것도 체험 안 했을 때만
+    /// 불 켜지는 연출이 다 끝났는지
+    public bool Done { get; private set; }
+    /// 행성 중심과 크기 (카메라 연출용)
+    public Vector3 Center => center;
+    public float Size => size;
 
     void Start()
     {
         mpb = new MaterialPropertyBlock();
+        baseScale = transform.localScale;
         rends.AddRange(GetComponentsInChildren<MeshRenderer>());
         if (rends.Count > 0)
         {
@@ -51,10 +63,10 @@ public class PlanetLight : MonoBehaviour
         }
         else center = transform.position;
 
-        bool latest = PlanetJourney.IsLatest(words) || (previewAsLatest && string.IsNullOrEmpty(PlanetJourney.Latest));
+        bool latest = WillRestore;
         bool restoredBefore = PlanetJourney.IsRestored(words) && !latest;
 
-        if (restoredBefore) { SetLit(1); return; }       // 이미 되찾은 행성
+        if (restoredBefore) { SetLit(1); StartCoroutine(Aura()); Done = true; return; }       // 이미 되찾은 행성
         SetLit(0);                                       // 빛을 잃은 흑백 행성
         if (latest)
         {
@@ -74,51 +86,187 @@ public class PlanetLight : MonoBehaviour
     {
         yield return new WaitForSeconds(startDelay);
         var cam = Camera.main ? Camera.main.transform : null;
+        float orbSize = size * .06f;
+
+        // 1) 모아 온 별빛들이 화면 아래에 반짝 나타남
+        var orbs = new List<Transform>();
+        var homes = new List<Vector3>();
+        for (int i = 0; i < n; i++)
+        {
+            float x = n == 1 ? 0 : Mathf.Lerp(-1f, 1f, i / (float)(n - 1));
+            Vector3 p = cam
+                ? cam.position + cam.forward * 3.2f + cam.right * x * 2.2f + cam.up * (-1.15f + .25f * (1 - x * x))
+                : center + Random.onUnitSphere * size * 3f;
+            var o = MakeOrb(); o.position = p; o.localScale = Vector3.zero;
+            orbs.Add(o); homes.Add(p);
+        }
+        for (float t = 0; t < appearSeconds; t += Time.deltaTime)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                float u = Mathf.Clamp01((t - i * .08f) / .35f);
+                float pop = u < 1 ? Mathf.Sin(u * Mathf.PI * .5f) * (1 + .4f * Mathf.Sin(u * Mathf.PI)) : 1;
+                float twinkle = 1 + .12f * Mathf.Sin(Time.time * 9f + i * 1.7f);
+                orbs[i].localScale = Vector3.one * orbSize * pop * twinkle;
+                orbs[i].position = homes[i] + Vector3.up * Mathf.Sin(Time.time * 2.2f + i) * .05f;
+            }
+            yield return null;
+        }
+
+        // 2) 하나씩 곡선을 그리며 슉 → 행성에 들어갈 때마다 통통 + 빛 고리
         int arrived = 0;
         for (int i = 0; i < n; i++)
         {
-            Vector3 from = cam
-                ? cam.position + cam.forward * 2.5f + cam.right * Random.Range(-2.5f, 2.5f) + cam.up * Random.Range(-1.6f, -.4f)
-                : center + Random.onUnitSphere * size * 3f;
-            StartCoroutine(Fly(from, () =>
-            {
-                arrived++;
-                StartCoroutine(LitTo((float)arrived / n));
-            }));
+            float side = (i % 2 == 0 ? 1 : -1) * Mathf.Lerp(.6f, 1.2f, Random.value);
+            StartCoroutine(Zip(orbs[i], orbSize, side, () => { arrived++; Hit(arrived, n); }));
             yield return new WaitForSeconds(interval);
         }
         while (arrived < n) yield return null;
-        yield return new WaitForSeconds(.3f);
+
+        // 3) 다 들어가면 안쪽부터 불이 켜짐
+        yield return new WaitForSeconds(.2f);
+        StartCoroutine(LitTo(1f, 1.1f));
+        StartCoroutine(Ring(size * .5f, size * 2.6f, 1.4f, flashColor * 3f));
+        StartCoroutine(Ring(size * .5f, size * 1.8f, 1.0f, starlightColor * 2f));
+        StartCoroutine(Punch(.12f, .6f));
         yield return Flash();
+        StartCoroutine(Aura());
+        Done = true;
         onLit?.Invoke();
     }
 
-    IEnumerator Fly(Vector3 from, System.Action onArrive)
+    IEnumerator Zip(Transform orb, float orbSize, float side, System.Action onArrive)
     {
-        var orb = MakeOrb();
-        orb.position = from;
-        Vector3 to = center + Random.onUnitSphere * size * .35f;
-        Vector3 mid = Vector3.Lerp(from, to, .5f) + Vector3.up * size * Random.Range(.4f, 1f) + Random.insideUnitSphere * size * .5f;
+        var cam = Camera.main ? Camera.main.transform : null;
+        Vector3 from = orb.position;
+        Vector3 to = center;
+        Vector3 right = cam ? cam.right : Vector3.right;
+        Vector3 mid = Vector3.Lerp(from, to, .45f) + right * side * size * 1.1f + Vector3.up * size * .5f;
+        orb.GetComponent<TrailRenderer>().emitting = true;
+        var sparkle = orb.GetComponentInChildren<ParticleSystem>();
+        if (sparkle) sparkle.Play();
+
         for (float t = 0; t < flySeconds; t += Time.deltaTime)
         {
             float u = t / flySeconds;
-            float e = u * u * (3 - 2 * u);
+            float e = u * u * (2.2f - 1.2f * u);                  // 살짝 머뭇 → 슉
             Vector3 a = Vector3.Lerp(from, mid, e), b = Vector3.Lerp(mid, to, e);
-            orb.position = Vector3.Lerp(a, b, e);                       // 휘어지는 길
-            orb.localScale = Vector3.one * size * .06f * (1 - .5f * e);
+            orb.position = Vector3.Lerp(a, b, e);
+            orb.localScale = Vector3.one * orbSize * Mathf.Lerp(1f, .5f, e);
             yield return null;
         }
-        Destroy(orb.gameObject, .4f);
         orb.localScale = Vector3.zero;
+        if (sparkle) sparkle.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        var l = orb.GetComponent<Light>(); if (l) l.enabled = false;
+        Destroy(orb.gameObject, 1f);
         onArrive();
     }
 
-    IEnumerator LitTo(float target)
+    // 별빛 하나가 들어갈 때: 행성이 통 튀고, 빛 고리가 퍼지고, 살짝 밝아짐
+    void Hit(int k, int n)
+    {
+        StartCoroutine(Punch(.06f, .3f));
+        StartCoroutine(Ring(size * .45f, size * 1.15f, .55f, starlightColor * 1.6f));
+        StartCoroutine(GlowPulse(.35f + .4f * k / n));
+        Sparks(18, size * .5f);
+    }
+
+    IEnumerator Punch(float amount, float sec)
+    {
+        Vector3 s0 = baseScale;
+        for (float t = 0; t < sec; t += Time.deltaTime)
+        {
+            float u = t / sec;
+            transform.localScale = s0 * (1 + amount * Mathf.Sin(u * Mathf.PI) * (1 - u));
+            yield return null;
+        }
+        transform.localScale = s0;
+    }
+
+    IEnumerator GlowPulse(float strength)
+    {
+        for (float t = 0; t < .5f; t += Time.deltaTime)
+        {
+            float k = 1 - t / .5f;
+            if (lit < .999f) foreach (var r in rends) SetGlow(r, starlightColor * strength * k);
+            yield return null;
+        }
+        if (lit < .999f) SetLit(lit);
+    }
+
+    // 퍼지는 빛 고리 (항상 카메라를 봄)
+    IEnumerator Ring(float r0, float r1, float sec, Color c)
+    {
+        var q = Billboard("빛 고리", RingTex(), c);
+        for (float t = 0; t < sec; t += Time.deltaTime)
+        {
+            float u = t / sec;
+            float e = 1 - (1 - u) * (1 - u);
+            Face(q);
+            q.localScale = Vector3.one * Mathf.Lerp(r0, r1, e) * 2f;
+            q.GetComponent<MeshRenderer>().material.SetColor("_BaseColor", c * (1 - u));
+            yield return null;
+        }
+        Destroy(q.gameObject);
+    }
+
+    // 불이 켜진 뒤 행성 뒤에 남는 은은한 후광
+    IEnumerator Aura()
+    {
+        var q = Billboard("후광", GlowTex(), Color.clear);
+        var m = q.GetComponent<MeshRenderer>().material;
+        Color c = Color.Lerp(PlanetColor(), starlightColor, .4f);
+        q.localScale = Vector3.one * size * 2.6f;
+        for (float t = 0; ; t += Time.deltaTime)
+        {
+            Face(q, .2f);
+            float fade = Mathf.Clamp01(t / 1.5f);
+            float breathe = .8f + .2f * Mathf.Sin(t * 1.3f);
+            bool shown = rends.Count == 0 || rends[0].enabled;     // 행성이 숨겨져 있으면 후광도 숨김
+            m.SetColor("_BaseColor", shown ? c * (.55f * fade * breathe) : Color.clear);
+            yield return null;
+        }
+    }
+
+    void Sparks(int count, float radius)
+    {
+        var go = new GameObject("반짝이");
+        go.transform.position = center;
+        var ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = ps.main;
+        main.loop = false; main.duration = .5f; main.playOnAwake = false;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(.5f, 1.1f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(size * .4f, size * 1.1f);
+        main.startSize = new ParticleSystem.MinMaxCurve(size * .025f, size * .06f);
+        main.startColor = starlightColor * 2f;
+        var em = ps.emission; em.rateOverTime = 0;
+        em.SetBursts(new[] { new ParticleSystem.Burst(0, (short)count) });
+        var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = radius;
+        FadeOut(ps);
+        var limit = ps.limitVelocityOverLifetime; limit.enabled = true; limit.dampen = .12f; limit.limit = 0;
+        go.GetComponent<ParticleSystemRenderer>().sharedMaterial = DustMaterial();
+        ps.Play();
+        Destroy(go, 2f);
+    }
+
+    static void FadeOut(ParticleSystem ps)
+    {
+        var col = ps.colorOverLifetime; col.enabled = true;
+        var grad = new Gradient();
+        grad.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
+                     new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(0, 1) });
+        col.color = grad;
+        var sz = ps.sizeOverLifetime; sz.enabled = true;
+        sz.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 1, 1, .2f));
+    }
+
+    IEnumerator LitTo(float target, float sec = .6f)
     {
         float start = lit;
-        for (float t = 0; t < .6f; t += Time.deltaTime)
+        for (float t = 0; t < sec; t += Time.deltaTime)
         {
-            SetLit(Mathf.Lerp(start, target, Mathf.SmoothStep(0, 1, t / .6f)));
+            SetLit(Mathf.Lerp(start, target, Mathf.SmoothStep(0, 1, t / sec)));
             yield return null;
         }
         SetLit(Mathf.Max(lit, target));
@@ -132,10 +280,34 @@ public class PlanetLight : MonoBehaviour
         go.GetComponent<MeshRenderer>().sharedMaterial = OrbMaterial(starlightColor);
         var l = go.AddComponent<Light>();
         l.type = LightType.Point; l.color = starlightColor; l.range = size * 1.2f; l.intensity = 2f; l.shadows = LightShadows.None;
+
+        // 꼬리: 흰빛 → 별빛색 → 투명
         var tr = go.AddComponent<TrailRenderer>();
-        tr.time = .45f; tr.startWidth = size * .04f; tr.endWidth = 0;
-        tr.sharedMaterial = TrailMaterial();
-        tr.startColor = starlightColor; tr.endColor = new Color(starlightColor.r, starlightColor.g, starlightColor.b, 0);
+        tr.emitting = false;
+        tr.time = .5f; tr.minVertexDistance = .02f;
+        tr.widthCurve = new AnimationCurve(new Keyframe(0, 1), new Keyframe(1, 0));
+        tr.widthMultiplier = size * .05f;
+        tr.sharedMaterial = DustMaterial();
+        var g = new Gradient();
+        g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(starlightColor, .4f), new GradientColorKey(starlightColor, 1) },
+                  new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(.6f, .4f), new GradientAlphaKey(0, 1) });
+        tr.colorGradient = g;
+
+        // 지나가는 자리에 떨어지는 반짝이
+        var sgo = new GameObject("반짝이 꼬리");
+        sgo.transform.SetParent(go.transform, false);
+        var ps = sgo.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = ps.main;
+        main.playOnAwake = false; main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(.4f, .9f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0, size * .08f);
+        main.startSize = new ParticleSystem.MinMaxCurve(size * .015f, size * .035f);
+        main.startColor = starlightColor * 2f;
+        var em = ps.emission; em.rateOverTime = 0; em.rateOverDistance = 14f / Mathf.Max(.2f, size);
+        var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = size * .03f;
+        FadeOut(ps);
+        sgo.GetComponent<ParticleSystemRenderer>().sharedMaterial = DustMaterial();
         return go.transform;
     }
 
@@ -150,7 +322,7 @@ public class PlanetLight : MonoBehaviour
         {
             float k = t < .25f ? t / .25f : 1 - (t - .25f) / 1.55f;
             l.intensity = flashIntensity * Mathf.Clamp01(k);
-            foreach (var r in rends) SetGlow(r, flashColor * (2.5f * Mathf.Clamp01(k)));
+            foreach (var r in rends) SetGlow(r, flashColor * (2f * Mathf.Clamp01(k)));
             yield return null;
         }
         SetLit(1);
@@ -165,22 +337,94 @@ public class PlanetLight : MonoBehaviour
         ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         var main = ps.main;
         main.loop = false; main.duration = 1; main.playOnAwake = false;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.2f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(size * .6f, size * 1.4f);
-        main.startSize = new ParticleSystem.MinMaxCurve(size * .02f, size * .05f);
-        main.startColor = flashColor;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.4f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(size * .5f, size * 1.3f);
+        main.startSize = new ParticleSystem.MinMaxCurve(size * .02f, size * .06f);
+        main.startColor = new ParticleSystem.MinMaxGradient(flashColor * 2f, PlanetColor() * 2f);
         var em = ps.emission; em.rateOverTime = 0;
-        em.SetBursts(new[] { new ParticleSystem.Burst(0, 120) });
+        em.SetBursts(new[] { new ParticleSystem.Burst(0, 110) });
         var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = size * .45f;
-        var col = ps.colorOverLifetime; col.enabled = true;
-        var grad = new Gradient();
-        grad.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
-                     new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(0, 1) });
-        col.color = grad;
+        FadeOut(ps);
         var limit = ps.limitVelocityOverLifetime; limit.enabled = true; limit.dampen = .08f; limit.limit = 0;
         go.GetComponent<ParticleSystemRenderer>().sharedMaterial = DustMaterial();
         ps.Play();
         Destroy(go, 4f);
+    }
+
+    // ───────────────────────────── 빛 그림 (카메라를 보는 판)
+    Transform Billboard(string name, Texture2D tex, Color c)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        go.name = name;
+        Destroy(go.GetComponent<Collider>());
+        go.transform.position = center;
+        var mr = go.GetComponent<MeshRenderer>();
+        mr.material = AdditiveMat(tex);
+        mr.material.SetColor("_BaseColor", c);
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        Face(go.transform);
+        return go.transform;
+    }
+
+    void Face(Transform q, float pushBack = 0)
+    {
+        var cam = Camera.main;
+        if (!cam) return;
+        Vector3 dir = (center - cam.transform.position).normalized;
+        q.position = center + dir * size * pushBack;
+        q.rotation = Quaternion.LookRotation(dir, cam.transform.up);
+    }
+
+    Color PlanetColor()
+    {
+        foreach (var r in rends)
+            foreach (var m in r.sharedMaterials)
+                if (m && m.HasProperty("_BaseColor")) return m.GetColor("_BaseColor");
+        return starlightColor;
+    }
+
+    static Material AdditiveMat(Texture2D tex)
+    {
+        var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        var m = sh ? new Material(sh) : new Material(Shader.Find("Sprites/Default"));
+        m.SetFloat("_Surface", 1); m.SetFloat("_Blend", 2);
+        m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+        m.SetFloat("_ZWrite", 0);
+        m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        m.renderQueue = 3000;
+        if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+        m.mainTexture = tex;
+        return m;
+    }
+
+    static Texture2D glowTex, ringTex;
+    static Texture2D GlowTex()
+    {
+        if (glowTex) return glowTex;
+        glowTex = MakeTex(r => Mathf.Pow(Mathf.Clamp01(1 - r), 2.2f));
+        return glowTex;
+    }
+    static Texture2D RingTex()
+    {
+        if (ringTex) return ringTex;
+        ringTex = MakeTex(r => Mathf.Exp(-Mathf.Pow((r - .82f) / .06f, 2)) + .25f * Mathf.Exp(-Mathf.Pow((r - .82f) / .18f, 2)));
+        return ringTex;
+    }
+    static Texture2D MakeTex(System.Func<float, float> f)
+    {
+        const int N = 128;
+        var t = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        var px = new Color[N * N];
+        for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                float dx = (x + .5f) / N * 2 - 1, dy = (y + .5f) / N * 2 - 1;
+                float a = Mathf.Clamp01(f(Mathf.Sqrt(dx * dx + dy * dy)));
+                px[y * N + x] = new Color(1, 1, 1, a);
+            }
+        t.SetPixels(px); t.Apply();
+        return t;
     }
 
     // ───────────────────────────── 색 · 밝기 (재질 파일은 건드리지 않음)
@@ -246,8 +490,7 @@ public class PlanetLight : MonoBehaviour
     static Material DustMaterial()
     {
         if (dustMat) return dustMat;
-        var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-        dustMat = sh ? new Material(sh) : new Material(Shader.Find("Sprites/Default"));
+        dustMat = AdditiveMat(GlowTex());
         return dustMat;
     }
 }
