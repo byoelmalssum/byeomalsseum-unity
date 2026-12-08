@@ -255,11 +255,15 @@ public abstract class SalcheonShardsBase : MonoBehaviour
     // 높이: 아래로 쏴서 땅을 찾음 (단어마다 바꿀 수 있음)
     protected virtual float GroundY(float x, float z)
     {
-        RaycastHit[] hits = Physics.RaycastAll(new Vector3(x, area.max.y + 200f, z), Vector3.down, 2000f, ~0, QueryTriggerInteraction.Ignore);
+        // 위에서 아래로 쏴서 가장 높은 곳 = 그 자리의 지면(산이면 산 꼭대기) (하늘 돔처럼 엄청 큰 것·조각 자신은 무시)
+        float top = (Application.isPlaying ? startPos.y : area.center.y) + 300f;
+        RaycastHit[] hits = Physics.RaycastAll(new Vector3(x, top, z), Vector3.down, 800f, ~0, QueryTriggerInteraction.Ignore);
         float best = float.MinValue;
         foreach (var h in hits)
         {
             if (h.collider.transform.IsChildOf(transform)) continue;
+            var b = h.collider.bounds.size;
+            if (b.x > 400f || b.z > 400f) continue;
             if (h.point.y > best) best = h.point.y;
         }
         return best > float.MinValue ? best : (ws ? ws.floorHeight : 0f);
@@ -280,7 +284,7 @@ public abstract class SalcheonShardsBase : MonoBehaviour
                 if (r.transform.IsChildOf(transform)) continue;
                 var b = r.bounds;
                 if (b.size.y < 4f && (b.size.x > 60f || b.size.z > 60f)) continue; // 납작하고 넓은 것 = 땅
-                if (b.size.x > 400f || b.size.z > 400f) continue;                  // 하늘
+                if (b.size.x > 40f || b.size.z > 40f) continue;                    // 큰 것(땅·산·하늘)은 아래 높이 검사로 거름
                 b.Expand(new Vector3(1.6f, 0, 1.6f));
                 blocks.Add(b);
             }
@@ -288,6 +292,8 @@ public abstract class SalcheonShardsBase : MonoBehaviour
         var interest = new List<Vector3> { start };
         foreach (var p in ws.Pieces) if (p && p.transform) interest.Add(p.transform.position);
 
+        int rNear = 0, rHigh = 0, rBlock = 0, rOverlap = 0;
+        float startGround = GroundY(start.x, start.z);
         var cand = new List<Vector3>();
         for (int i = 0; i < 5000 && cand.Count < 800; i++)
         {
@@ -308,19 +314,23 @@ public abstract class SalcheonShardsBase : MonoBehaviour
                 if (near > nearLetters) continue;
             }
             var p = new Vector3(x, 0, z);
-            if (Flat(p - start).magnitude < 6f) continue;
+            if (Flat(p - start).magnitude < 6f) { rNear++; continue; }
             float gy = GroundY(x, z);
+            if (gy > startGround + 4f) { rHigh++; continue; }   // 산·바위 위 (= 산 속) 은 안 됨
             p.y = gy + shardHeight;
             bool hit = false;
             foreach (var b in blocks)
                 if (p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z && b.max.y > gy + 0.6f) { hit = true; break; }
-            if (hit && autoArea == AutoArea.공간_전체) continue;
-            if (Application.isPlaying && cameraCollision && Physics.CheckSphere(p, 1.5f, ~0, QueryTriggerInteraction.Ignore)) continue;
+            if (hit && autoArea == AutoArea.공간_전체) { rBlock++; continue; }
+            if (Physics.CheckSphere(p, 0.8f, ~0, QueryTriggerInteraction.Ignore)) { rOverlap++; continue; }
             cand.Add(p);
         }
+        int realCand = cand.Count;
         while (cand.Count < count + 2)
         {
-            Vector3 q = start + fwd * (12f + cand.Count * 8f);
+            // 자리가 부족하면 시작 지점 둘레에 흩어 놓음 (한 줄로 서지 않게)
+            float ang = (float)rng.NextDouble() * Mathf.PI * 2f, rad = Mathf.Lerp(10f, nearLetters, (float)rng.NextDouble());
+            Vector3 q = start + new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang)) * rad;
             cand.Add(new Vector3(q.x, GroundY(q.x, q.z) + shardHeight, q.z));
         }
 
@@ -330,7 +340,7 @@ public abstract class SalcheonShardsBase : MonoBehaviour
         {
             int near = 0;
             foreach (var b in blocks) if (Flat(b.center - p).magnitude < 8f) near++;
-            float score = Flat(p - start).magnitude - near * 6f;
+            float score = Mathf.Min(Flat(p - start).magnitude, 60f) - near * 6f - Mathf.Max(0f, Flat(p - start).magnitude - 60f) * 0.5f;
             if (score > bestScore) { bestScore = score; last = p; }
         }
 
@@ -341,6 +351,8 @@ public abstract class SalcheonShardsBase : MonoBehaviour
             foreach (var p in cand) { float d = Flat(p - want).magnitude; if (d < bd) { bd = d; pick = p; } }
             chosen.Add(pick);
         }
+        cand.Sort((a, b) => Flat(a - start).sqrMagnitude.CompareTo(Flat(b - start).sqrMagnitude));
+        if (cand.Count > 40) cand.RemoveRange(Mathf.Max(40, cand.Count * 2 / 3), cand.Count - Mathf.Max(40, cand.Count * 2 / 3));
         for (int i = cand.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); var tmp = cand[i]; cand[i] = cand[j]; cand[j] = tmp; }
         for (float gap = minGap; chosen.Count < count && gap > 2f; gap *= 0.75f)
             foreach (var p in cand)
@@ -352,7 +364,12 @@ public abstract class SalcheonShardsBase : MonoBehaviour
                 if (ok) chosen.Add(p);
             }
         while (chosen.Count < count) chosen.Add(cand[rng.Next(cand.Count)]);
-        if (log) Debug.Log("[빛 조각] 자동 배치: " + count + "개 + 마지막 1개");
+        if (log)
+        {
+            string at = "";
+            foreach (var c in chosen) at += " (" + Mathf.RoundToInt(c.x - start.x) + "," + Mathf.RoundToInt(c.z - start.z) + ")";
+            Debug.Log("[빛 조각] 자동 배치: " + count + "개 + 마지막 1개 · 후보 " + realCand + "곳 (제외: 높음 " + rHigh + ", 물건 " + rBlock + ", 겹침 " + rOverlap + ") · 시작 기준 자리" + at + " · 마지막 (" + Mathf.RoundToInt(last.x - start.x) + "," + Mathf.RoundToInt(last.z - start.z) + ")");
+        }
         return chosen;
     }
 
