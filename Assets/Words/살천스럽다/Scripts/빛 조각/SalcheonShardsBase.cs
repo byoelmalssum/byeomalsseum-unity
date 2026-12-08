@@ -47,8 +47,7 @@ public abstract class SalcheonShardsBase : MonoBehaviour
     [Header("끝")]
     [Tooltip("다 모은 뒤 첫인상 화면으로 넘어가기까지 (초)")] public float finaleSeconds = 7f;
     [Tooltip("다 모았을 때 화면에 단어 뜻도 띄울지")] public bool showMeaning = false;
-    [Tooltip("켜면 ESC 메뉴가 일시정지가 되고, '체험 종료' 대신 '게임 재개' 버튼이 나옴 (빛 조각을 다 모으면 저절로 끝나니까)")] public bool escIsPause = true;
-    [Tooltip("다 모으기 전엔 ESC 메뉴의 '체험 종료'를 숨김 (escIsPause가 꺼져 있을 때만)")] public bool lockEndUntilComplete = true;
+    [Tooltip("다 모으기 전엔 ESC 메뉴의 '체험 종료'를 숨김")] public bool lockEndUntilComplete = true;
 
     [Header("소리 (비워 두면 코드로 만든 소리)")]
     public AudioClip collectClip;
@@ -190,8 +189,7 @@ public abstract class SalcheonShardsBase : MonoBehaviour
 
         MakeResources();
         BuildHud();
-        if (escIsPause) MakePauseMenu();
-        else if (lockEndUntilComplete) LockEnd(true);
+        if (lockEndUntilComplete) LockEnd(true);
         if (cameraCollision) AddColliders();
 
         startPos = Cam.position;
@@ -543,26 +541,8 @@ public abstract class SalcheonShardsBase : MonoBehaviour
             halo.localScale = Vector3.one * Mathf.Lerp(6f, 18f, x) * tw;
             yield return null;
         }
-        if (lockEndUntilComplete && !escIsPause) LockEnd(false);
+        if (lockEndUntilComplete) LockEnd(false);
         ws.FinishExperience();
-    }
-
-    // ───────────────────────────── ESC 메뉴 → 일시정지 + '게임 재개' 버튼
-    void MakePauseMenu()
-    {
-        ws.endButtonDelay = 0f; // 버튼이 늘 보이게
-        foreach (var b in FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-        {
-            if (b.name != "체험 종료 버튼") continue;
-            b.onClick.RemoveAllListeners();
-            b.onClick.AddListener(() => ws.SetPaused(false));
-            foreach (var t in b.GetComponentsInChildren<Text>(true)) t.text = "게임 재개";
-        }
-        foreach (var tx in FindObjectsByType<Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-        {
-            if (tx.text.StartsWith("계속 둘러보려면")) tx.text = "일시정지";
-            else if (tx.text == "조금 더 둘러본 뒤에 체험을 끝낼 수 있어요") tx.text = "";
-        }
     }
 
     // ───────────────────────────── ESC 메뉴 '체험 종료' 잠그기
