@@ -275206,7 +275206,6 @@ GameObject:
   - component: {fileID: 912815646}
   - component: {fileID: 912815648}
   - component: {fileID: 912815649}
-  - component: {fileID: 912815650}
   m_Layer: 0
   m_Name: "\uAE38\uCC28\uB2E4 \uC232"
   m_TagString: Untagged
@@ -275310,30 +275309,6 @@ MonoBehaviour:
   fadeSpeed: 1.2
   spores: 1
   settingsVersion: 5
---- !u!114 &912815650
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 912815645}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5335b17a4f777c343a17ac88448d9090, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WordStarlight
-  starlightColor: {r: 1, g: 0.92, b: 0.66, a: 1}
-  pickupRadius: 3.5
-  height: 1.3
-  orbSize: 0.28
-  finishArea: {fileID: 652328599}
-  finishRadius: 22
-  finishMessage: "\uBAA8\uC740 \uBCC4\uBE5B\uC744 \uD589\uC131\uC73C\uB85C \uBCF4\uB0B4\uC694"
-  finishDelay: 2.5
-  nextScene: "\uC601\uC218\uC99D"
-  onFinished:
-    m_PersistentCalls:
-      m_Calls: []
 --- !u!1 &914190181
 GameObject:
   m_ObjectHideFlags: 0

@@ -40,6 +40,7 @@ public class GilchadaWalk : MonoBehaviour
     float introT;
     Quaternion introStartRot;
     Vector3 introLook;
+    float introBlend;
 
     Vector3 LookPoint()
     {
@@ -122,10 +123,25 @@ public class GilchadaWalk : MonoBehaviour
         l.x = q.x; l.z = q.y;
 
         // 땅 높이 + 눈높이로 맞추기 (날지 않고 걷기)
-        float groundY = GilchadaForest.H(l.x, l.z) + eyeHeight;
+        float groundY = SmoothH(l.x, l.z) + eyeHeight;
         l.y = Mathf.Lerp(l.y, groundY, 1f - Mathf.Exp(-groundFollow * Time.deltaTime));
 
         t.position = origin.TransformPoint(l);
+
+        // 입구 연출 중엔 위치를 다 맞춘 뒤에 시선을 한 번 더 맞춤 (높이 보정 때문에 시선이 흔들리지 않게)
+        if (intro == Intro.Playing)
+            t.rotation = Quaternion.Slerp(introStartRot, Quaternion.LookRotation(introLook - t.position, Vector3.up), introBlend);
+    }
+
+    // 땅 높이 (자잘한 무작위 울퉁불퉁함은 뺀 매끈한 높이)
+    // GilchadaForest.H 에는 자리마다 무작위 높이가 섞여 있어서, 그대로 따라가면 카메라가 매 프레임 덜덜 떨림
+    public static float SmoothH(float x, float z)
+    {
+        float y = (Mathf.Sin(x * .21f) + Mathf.Cos(z * .17f)) * .35f + .125f;
+        if (Mathf.Abs(x - GilchadaForest.PathX(z)) < 3.5f && z < 90) y *= .25f;
+        float dT = Vector2.Distance(new Vector2(x, z), new Vector2(GilchadaForest.TREE.x, GilchadaForest.TREE.z));
+        if (dT < 22) y = y * .3f + (dT < 11 ? (11 - dT) * .12f : 0);
+        return y;
     }
 
     Vector2 Constrain(Vector2 p)
@@ -171,6 +187,7 @@ public class GilchadaWalk : MonoBehaviour
                     if (atmo) atmo.Reveal();   // 이 순간부터 하늘이 열리며 밝아짐
                     ec.MovementEnabled = false;   // 잠깐 조작 멈춤
                     ec.MouseLookEnabled = false;
+                    ec.enabled = false;           // 팀원 카메라를 잠깐 꺼서 이 연출과 서로 당기며 덜덜 떨리지 않게
                 }
                 break;
 
@@ -185,12 +202,14 @@ public class GilchadaWalk : MonoBehaviour
                 t.position = Vector3.MoveTowards(t.position, to, introSpeed * Mathf.Max(.2f, ease) * Time.deltaTime);
 
                 // 시선이 서서히 위로 (세계수를 올려다봄)
+                introBlend = Mathf.SmoothStep(0, 1, Mathf.Min(1, u * 1.3f));
                 Quaternion look = Quaternion.LookRotation(introLook - t.position, Vector3.up);
-                t.rotation = Quaternion.Slerp(introStartRot, look, Mathf.SmoothStep(0, 1, Mathf.Min(1, u * 1.3f)));
+                t.rotation = Quaternion.Slerp(introStartRot, look, introBlend);
 
                 if (u >= 1)
                 {
                     // 팀원 카메라가 지금 시선에서 이어받도록 각도 다시 맞춤 (껐다 켜면 OnEnable에서 맞춰짐)
+                    ec.enabled = true;
                     SyncCamera(t);
                     ec.MovementEnabled = true;
                     ec.MouseLookEnabled = true;

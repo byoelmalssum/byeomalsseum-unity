@@ -28,6 +28,11 @@ public class HandTracker : MonoBehaviour
     [Tooltip("왼쪽 위에 작은 카메라 화면과 손 점을 보여줌 (전시 땐 끄기)")]
     public bool showPreview = true;
 
+    /// 지금 보이는 손의 점 21개 (0~1, 화면 위가 y=0). 없으면 null — 다른 스크립트(길차다 세계수 등)에서 씀
+    public static Vector3[] Hand;
+    /// 손이 마지막으로 보인 시각 (Time.time)
+    public static float LastSeen = -10f;
+
     WebCamTexture webcam;
     Texture2D frame;
     Color32[] raw, flipped;
@@ -96,11 +101,13 @@ public class HandTracker : MonoBehaviour
                 var pts = new Vector3[lm.Count];
                 for (int i = 0; i < lm.Count; i++) pts[i] = new Vector3(lm[i].x, lm[i].y, lm[i].z);
                 lastHand = pts;
+                Hand = pts; LastSeen = Time.time;
                 StarGrab.SetHand(pts);
             }
             else
             {
                 lastHand = null;
+                Hand = null;
                 StarGrab.SetHand(null);
             }
         }
