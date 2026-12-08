@@ -16,8 +16,8 @@ public class SalcheonShards : SalcheonShardsBase
     [Tooltip("돌풍 길이 (초)")] public float gustSeconds = 1.4f;
 
     [Header("마지막 조각: 몸으로 헤치기 (MediaPipe)")]
-    [Tooltip("켜면 MediaPipe~/실행.bat 신호를 받아서 몸 동작으로 눈보라를 뚫음. 신호가 없으면 그냥 키보드로")] public bool usePose = true;
-    public int posePort = 5065;
+    [Tooltip("켜면 웹캠으로 몸 동작을 인식해서 눈보라를 뚫음. 웹캠이 없으면 그냥 키보드로")] public bool usePose = true;
+    [Tooltip("마지막 조각 동안 오른쪽 아래에 내 모습(웹캠) 보여 주기")] public bool showCamera = true;
     [Tooltip("한 번 헤칠 때 나아가는 거리 (m)")] public float strokeDistance = 3.2f;
     [Tooltip("팔로 얼굴을 가리면 돌풍을 이만큼 막음 (0~1)")] [Range(0f, 1f)] public float guardBlock = 0.85f;
     [Tooltip("몸 인식 중엔 눈보라 안에서 키보드로 앞으로 못 감 (몸으로만)")] public bool poseOnlyInStorm = true;
@@ -63,7 +63,7 @@ public class SalcheonShards : SalcheonShardsBase
     protected override IEnumerator FinalChallenge(Shard last)
     {
         gustNext = Time.time + 2f;
-        if (usePose) { SalcheonPose.Port = posePort; SalcheonPose.Begin(); }
+        if (usePose) { SalcheonPose.Begin(); if (showCamera) MakePreview(); }
         MakeStorm(last.t.position);
         wind.Play();
         yield break;
@@ -82,6 +82,7 @@ public class SalcheonShards : SalcheonShardsBase
         float close = dist < stormRadius ? 1f - Mathf.InverseLerp(collectRadius, stormRadius, dist) : 0f;
         float fx = Mathf.Clamp01(close * (0.55f + 0.45f * gustK) + (dist < stormRadius * 2f ? 0.15f : 0f));
         bool pose = usePose && SalcheonPose.Connected;
+        UpdatePreview(pose);
         if (usePose && pose != wasPose)
         {
             wasPose = pose;
@@ -151,6 +152,8 @@ public class SalcheonShards : SalcheonShardsBase
 
     protected override void OnFinalCollected()
     {
+        SalcheonPose.End();
+        if (preview) Destroy(preview);
         if (storm) storm.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         SetFx(0f);
         if (wind) wind.Stop();
@@ -158,8 +161,59 @@ public class SalcheonShards : SalcheonShardsBase
 
     void OnDestroy()
     {
+        SalcheonPose.End();
         RenderSettings.fogDensity -= fogExtra; fogExtra = 0f;
         if (gustVolume) gustVolume.weight = 0f;
+    }
+
+    // ───────────────────────────── 오른쪽 아래 웹캠 화면
+    GameObject preview;
+    UnityEngine.UI.RawImage camImage;
+    UnityEngine.UI.Text camText;
+
+    void MakePreview()
+    {
+        preview = new GameObject("[실행 중] 내 모습", typeof(Canvas), typeof(UnityEngine.UI.CanvasScaler));
+        preview.transform.SetParent(transform, false);
+        var cv = preview.GetComponent<Canvas>(); cv.renderMode = RenderMode.ScreenSpaceOverlay; cv.sortingOrder = 95;
+        var sc = preview.GetComponent<UnityEngine.UI.CanvasScaler>(); sc.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1920, 1080); sc.matchWidthOrHeight = 0.5f;
+
+        var frame = new GameObject("테두리", typeof(RectTransform), typeof(UnityEngine.UI.Image)).GetComponent<RectTransform>();
+        frame.SetParent(preview.transform, false);
+        frame.anchorMin = frame.anchorMax = frame.pivot = new Vector2(1f, 0f);
+        frame.anchoredPosition = new Vector2(-28, 28); frame.sizeDelta = new Vector2(336, 300);
+        var fi = frame.GetComponent<UnityEngine.UI.Image>(); fi.color = new Color(0.02f, 0.03f, 0.07f, 0.7f); fi.raycastTarget = false;
+
+        var img = new GameObject("웹캠", typeof(RectTransform), typeof(UnityEngine.UI.RawImage)).GetComponent<RectTransform>();
+        img.SetParent(frame, false);
+        img.anchorMin = img.anchorMax = img.pivot = new Vector2(0.5f, 1f);
+        img.anchoredPosition = new Vector2(0, -8); img.sizeDelta = new Vector2(320, 240);
+        camImage = img.GetComponent<UnityEngine.UI.RawImage>();
+        camImage.uvRect = new Rect(1, 0, -1, 1); // 거울처럼
+        camImage.raycastTarget = false;
+
+        var tx = new GameObject("상태", typeof(RectTransform), typeof(UnityEngine.UI.Text)).GetComponent<RectTransform>();
+        tx.SetParent(frame, false);
+        tx.anchorMin = tx.anchorMax = tx.pivot = new Vector2(0.5f, 0f);
+        tx.anchoredPosition = new Vector2(0, 8); tx.sizeDelta = new Vector2(320, 40);
+        camText = tx.GetComponent<UnityEngine.UI.Text>();
+        var font = Resources.Load<Font>("Fonts/Pretendard-SemiBold");
+        camText.font = font ? font : Font.CreateDynamicFontFromOSFont("Malgun Gothic", 24);
+        camText.fontSize = 22; camText.alignment = TextAnchor.MiddleCenter; camText.color = Color.white; camText.raycastTarget = false;
+        camText.text = "몸 인식 준비 중…";
+    }
+
+    void UpdatePreview(bool pose)
+    {
+        if (!preview) return;
+        var tex = SalcheonPose.CameraTexture;
+        camImage.texture = tex;
+        camImage.color = tex ? Color.white : new Color(1, 1, 1, 0.1f);
+        if (SalcheonPose.Problem != "") camText.text = "키보드로 진행해요 (" + SalcheonPose.Problem + ")";
+        else if (!pose) camText.text = "몸 인식 준비 중…";
+        else if (!SalcheonPose.Seen) camText.text = "어깨와 두 팔이 보이게 서 주세요";
+        else if (SalcheonPose.Guard) camText.text = "막는 중!";
+        else camText.text = "헤친 횟수 " + SalcheonPose.Strokes;
     }
 
     void MakeStorm(Vector3 at)
