@@ -18,11 +18,20 @@ public class GilchadaForest : MonoBehaviour
     [Tooltip("체험 카메라 빠르기 (m/초)")] public float cameraSpeed = 1.6f;
     [Tooltip("켜면 부드러운 모양 + 빛 번짐(후처리). 끄면 각진 로우폴리")] public bool highQuality = true;
 
-    public static readonly Vector3 TREE = new Vector3(0, 0, 106);
-    public static readonly float[] JamoZ = { -4, 10, 25, 42, 54, 65, 76 };
+    // 세계수 자리 (숲길이 길어져서 더 안쪽으로)
+    public static readonly Vector3 TREE = new Vector3(0, 0, 170);
+    // 숲길이 끝나고 공터가 시작되는 곳
+    public static float PathEnd => TREE.z - 20f;
+    // 자모 자리 (숲길을 따라 고르게)
+    public static readonly float[] JamoZ = { -4, 20, 44, 68, 92, 114, 134 };
 
-    // 숲길: 살짝 구불구불하다가 세계수 앞에서 곧게
-    public static float PathX(float z) => 3.2f * Mathf.Sin(-z * .045f) * (z < 80 ? 1 : Mathf.Max(0, (100 - z) / 20f));
+    // 숲길: 크게 구불구불 (굽이가 두세 번) → 세계수 앞 20m는 곧게 펴짐
+    public static float PathX(float z)
+    {
+        float w = 9f * Mathf.Sin(z * .055f + .6f) + 4f * Mathf.Sin(z * .021f + 2.1f) + 1.5f * Mathf.Sin(z * .13f);
+        float straight = Mathf.Clamp01((PathEnd - 6f - z) / 24f);       // 공터 가까이 오면 서서히 곧게
+        return w * Mathf.SmoothStep(0, 1, straight);
+    }
 
     static float Hash(float x, float z)
     {
@@ -34,7 +43,7 @@ public class GilchadaForest : MonoBehaviour
     public static float H(float x, float z)
     {
         float y = (Mathf.Sin(x * .21f) + Mathf.Cos(z * .17f)) * .35f + Hash(x, z) * .25f;
-        if (Mathf.Abs(x - PathX(z)) < 3.5f && z < 90) y *= .25f;
+        if (Mathf.Abs(x - PathX(z)) < 3.5f && z < PathEnd - 4f) y *= .25f;
         float dT = Vector2.Distance(new Vector2(x, z), new Vector2(TREE.x, TREE.z));
         if (dT < 22) y = y * .3f + (dT < 11 ? (11 - dT) * .12f : 0);
         return y;
@@ -46,6 +55,8 @@ public class GilchadaForest : MonoBehaviour
     const string AssetDir = "Assets/Words/길차다/숲";
 
     static System.Random rng;
+    static bool silent;   // '전체 다시 만들기'에서는 확인 창 없이 이어서
+    static bool Confirm(string msg, string ok) => silent || EditorUtility.DisplayDialog("길차다 숲", msg, ok, "취소");
     static float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
 
     // ───────────────────────────── 버튼
@@ -53,9 +64,9 @@ public class GilchadaForest : MonoBehaviour
     {
         var ws = FindWordSpace(); if (ws == null) return;
         bool exists = transform.Find(GroupName) != null;
-        if (!EditorUtility.DisplayDialog("길차다 숲",
+        if (!Confirm(
             exists ? "숲을 새로 만들어요.\n지금 '숲' 그룹 안에서 직접 옮기거나 지운 건 처음 상태로 돌아가요.\n(Ctrl+Z로 되돌리기 가능)"
-                   : "숲(땅·숲길·나무·세계수·안개·빛)을 만들어요.\n자모와 다른 소품은 건드리지 않아요.", "만들기", "취소")) return;
+                   : "숲(땅·숲길·나무·세계수·안개·빛)을 만들어요.\n자모와 다른 소품은 건드리지 않아요.", "만들기")) return;
         Build(ws, this);
     }
 
@@ -71,9 +82,9 @@ public class GilchadaForest : MonoBehaviour
     public void ButtonHighQuality()
     {
         var ws = FindWordSpace(); if (ws == null) return;
-        if (!EditorUtility.DisplayDialog("길차다 숲",
+        if (!Confirm(
             highQuality ? "나무·땅 모양을 부드럽게 바꾸고, 빛 번짐·색감 후처리와 아침 숲 분위기를 적용해요.\n배치는 그대로예요. 직접 고친 것도 그대로 남아요."
-                        : "나무·땅 모양을 각진 로우폴리로 되돌려요.\n배치는 그대로예요.", "바꾸기", "취소")) return;
+                        : "나무·땅 모양을 각진 로우폴리로 되돌려요.\n배치는 그대로예요.", "바꾸기")) return;
         HQ = highQuality;
         meshes.Clear();
         EnsureFolder(AssetDir); EnsureFolder(AssetDir + "/Meshes"); EnsureFolder(AssetDir + "/Materials");
@@ -97,8 +108,8 @@ public class GilchadaForest : MonoBehaviour
         var ws = FindWordSpace(); if (ws == null) return;
         var f = transform.Find(GroupName);
         if (f == null) { EditorUtility.DisplayDialog("길차다 숲", "먼저 ① 숲 만들기를 눌러 주세요.", "확인"); return; }
-        if (!EditorUtility.DisplayDialog("길차다 숲",
-            "① 숲길 양옆을 덤불·나무로 빽빽하게 채우고\n② 나무 잎을 찰흙 덩어리 대신 나뭇잎이 겹친 모양으로 바꾸고\n③ 숲길(깊은 그늘) ↔ 세계수 공터(밝은 안개빛) 대비를 크게 해요.\n\n직접 고친 배치는 그대로예요.", "적용", "취소")) return;
+        if (!Confirm(
+            "① 숲길 양옆을 덤불·나무로 빽빽하게 채우고\n② 나무 잎을 찰흙 덩어리 대신 나뭇잎이 겹친 모양으로 바꾸고\n③ 숲길(깊은 그늘) ↔ 세계수 공터(밝은 안개빛) 대비를 크게 해요.\n\n직접 고친 배치는 그대로예요.", "적용")) return;
         Undo.SetCurrentGroupName("숲 디테일");
         int ug = Undo.GetCurrentGroup();
         forest = f; HQ = highQuality; rng = new System.Random(23);
@@ -113,6 +124,28 @@ public class GilchadaForest : MonoBehaviour
         Debug.Log("[길차다 숲] 숲길 벽 · 나뭇잎 디테일 · 분위기 대비를 적용했어요.");
     }
 
+    // 숲길 모양을 바꾼 뒤: 숲 · 고퀄 · 디테일 · 다듬기 · 시작 숲길 · 자모 · 걷기 연출 자리를 한 번에 다시
+    public void ButtonRebuildAll()
+    {
+        if (FindWordSpace() == null) return;
+        if (!EditorUtility.DisplayDialog("길차다 숲",
+            "숲 전체를 새 숲길 모양에 맞춰 처음부터 다시 만들어요.\n(① 숲 → ④ 고퀄 → ⑤ 디테일 → ⑥ 다듬기 → ⑦ 시작 숲길 → ② 자모 → 입구 연출 자리)\n\n숲 그룹 안에서 직접 고친 건 처음 상태로 돌아가요. (Ctrl+Z로 되돌리기 가능)", "다시 만들기", "취소")) return;
+        silent = true;
+        try
+        {
+            ButtonBuild();
+            ButtonHighQuality();
+            ButtonDetail();
+            ButtonPolish();
+            ButtonStartForest();
+            ButtonPlaceJamo();
+            var walk = Object.FindAnyObjectByType<GilchadaWalk>();
+            if (walk) { Undo.RecordObject(walk, "입구 연출"); walk.PlaceIntroPoints(); EditorUtility.SetDirty(walk); }
+        }
+        finally { silent = false; }
+        Debug.Log("[길차다 숲] 새 숲길에 맞춰 전부 다시 만들었어요. 저장(Ctrl+S)하고 플레이해 보세요.");
+    }
+
     public void ButtonCameraPath()
     {
         var ws = FindWordSpace(); if (ws == null) return;
@@ -125,7 +158,7 @@ public class GilchadaForest : MonoBehaviour
     public void ButtonPlaceJamo()
     {
         var ws = FindWordSpace(); if (ws == null) return;
-        if (!EditorUtility.DisplayDialog("길차다 숲", "ㄱ ㅣ ㄹ ㅊ ㅏ ㄷ ㅏ 를 숲길을 따라 순서대로 놓아요.\n지금 옮겨둔 자리는 바뀌어요. (Ctrl+Z로 되돌리기 가능)", "놓기", "취소")) return;
+        if (!Confirm("ㄱ ㅣ ㄹ ㅊ ㅏ ㄷ ㅏ 를 숲길을 따라 순서대로 놓아요.\n지금 옮겨둔 자리는 바뀌어요. (Ctrl+Z로 되돌리기 가능)", "놓기")) return;
         PlaceJamo(ws, transform);
     }
 
@@ -210,7 +243,7 @@ public class GilchadaForest : MonoBehaviour
         if (pathTrees)
         {
             var del = new List<GameObject>();
-            foreach (Transform c in pathTrees) if (c.localPosition.z > 74) del.Add(c.gameObject);
+            foreach (Transform c in pathTrees) if (c.localPosition.z > PathEnd - 12f) del.Add(c.gameObject);
             foreach (var go in del) Undo.DestroyObjectImmediate(go);
         }
 
@@ -230,13 +263,13 @@ public class GilchadaForest : MonoBehaviour
             {
                 Undo.RecordObject(atmo.treeLight, "빛"); Undo.RecordObject(atmo.treeLight.transform, "빛");
                 atmo.treeLight.color = Hex("#ffd9a0"); atmo.treeLight.name = "세계수 아래 햇빛";
-                atmo.treeLight.transform.localPosition = new Vector3(0, 6, 90);
+                atmo.treeLight.transform.localPosition = new Vector3(0, 6, TREE.z - 16);
             }
             if (atmo.spiritLight)
             {
                 Undo.RecordObject(atmo.spiritLight, "빛"); Undo.RecordObject(atmo.spiritLight.transform, "빛");
                 atmo.spiritLight.color = Hex("#e8f6ff");
-                atmo.spiritLight.transform.localPosition = new Vector3(0, 18, 106);
+                atmo.spiritLight.transform.localPosition = new Vector3(0, 18, TREE.z);
             }
         }
 
@@ -254,7 +287,7 @@ public class GilchadaForest : MonoBehaviour
 
         var tris = new List<Vector3>();
         // 숲길 (흙길 띠)
-        for (float z = -24; z < 94; z += 1.5f)
+        for (float z = -24; z < PathEnd + 4f; z += 1f)
         {
             float z1 = z + 1.5f, w = 2.3f;
             Vector3 a = V(PathX(z) - w, z, .04f), b = V(PathX(z) + w, z, .04f), c = V(PathX(z1) + w, z1, .04f), d = V(PathX(z1) - w, z1, .04f);
@@ -282,12 +315,12 @@ public class GilchadaForest : MonoBehaviour
     }
     static Mesh GroundMesh()
     {
-        const int N = 80; const float S = 260f;
+        const int N = 96; float S = Mathf.Max(260f, TREE.z + 130f);
         var tris = new List<Vector3>();
         for (int i = 0; i < N; i++)
             for (int j = 0; j < N; j++)
             {
-                float x0 = -S / 2 + S * i / N, x1 = -S / 2 + S * (i + 1) / N;
+                float x0 = -S / 2 + S * i / N, x1 = -S / 2 + S * (i + 1) / N;   // (가로도 같은 크기)
                 float z0 = -60 + S * j / N, z1 = -60 + S * (j + 1) / N;
                 Vector3 a = V(x0, z0), b = V(x1, z0), c = V(x1, z1), d = V(x0, z1);
                 tris.AddRange(new[] { a, c, b, a, d, c });
@@ -408,7 +441,7 @@ public class GilchadaForest : MonoBehaviour
     static void BuildPathWalls()
     {
         var g = Group(WallName);
-        for (float z = -14; z < 80; z += R(1.6f, 2.6f))
+        for (float z = -14; z < PathEnd - 6f; z += R(1.6f, 2.6f))
             foreach (int side in new[] { -1, 1 })
             {
                 bool nearJamo = JamoZ.Any(j => Mathf.Abs(z - j) < 6);
@@ -593,7 +626,7 @@ public class GilchadaForest : MonoBehaviour
     static void BuildPathTrees()
     {
         var g = Group("길가 나무 (길 위를 덮어 초반을 어둡게)");
-        for (float z = -12; z < 74; z += R(4, 6.5f))
+        for (float z = -12; z < PathEnd - 12f; z += R(4, 6.5f))
             foreach (int side in new[] { -1, 1 })
             {
                 float x = PathX(z) + side * R(4.5f, 7.5f);
@@ -606,12 +639,12 @@ public class GilchadaForest : MonoBehaviour
     {
         var g = Group("바깥 침엽수");
         int placed = 0, tries = 0;
-        while (placed < 320 && tries < 6000)
+        while (placed < 420 && tries < 8000)
         {
             tries++;
-            float x = R(-90, 90), z = R(-30, 175);
+            float x = R(-90, 90), z = R(-30, TREE.z + 70);
             float dPath = Mathf.Abs(x - PathX(z)), dTree = Vector2.Distance(new Vector2(x, z), new Vector2(TREE.x, TREE.z));
-            if (z < 92 && dPath < 9) continue;
+            if (z < PathEnd + 2f && dPath < 11) continue;
             if (dTree < 44) continue;
             Pine(g, x, z, R(.9f, 1.5f)); placed++;
         }
@@ -641,7 +674,7 @@ public class GilchadaForest : MonoBehaviour
                      Quaternion.Euler(R(-40, 40), R(0, 360), R(-40, 40)), new Vector3(.22f * s, R(.8f, 1.6f) * s, .22f * s), false);
             Sway(t, 7f, R(1.4f, 2f));
         }
-        for (int i = 0; i < 150; i++) { float z = R(-12, 88); int side = rng.NextDouble() < .5 ? -1 : 1; Fern(PathX(z) + side * R(2.2f, 6), z, 1); }
+        for (int i = 0; i < 220; i++) { float z = R(-12, PathEnd - 2f); int side = rng.NextDouble() < .5 ? -1 : 1; Fern(PathX(z) + side * R(2.2f, 6), z, 1); }
         for (int i = 0; i < 90; i++) { float a = R(0, Mathf.PI * 2), r = R(9, 30); Fern(TREE.x + Mathf.Cos(a) * r, TREE.z + Mathf.Sin(a) * r, R(.9f, 1.4f)); }
 
         var stone = Mat("돌", "#6f8a86"); var stoneMoss = Mat("이끼 돌", "#5f8f4a");
@@ -651,9 +684,9 @@ public class GilchadaForest : MonoBehaviour
             Part(g, "돌", Ico(), i % 3 == 0 ? stoneMoss : stone, new Vector3(x, H(x, z) + .1f, z), Random3(), new Vector3(s, s * .6f, s));
         }
         var fungus = Mat("빛나는 버섯", "#bdf3ff", "#7fe0f0", 1.5f);
-        for (int i = 0; i < 70; i++)
+        for (int i = 0; i < 100; i++)
         {
-            float z = R(-10, 86); int side = rng.NextDouble() < .5 ? -1 : 1; float x = PathX(z) + side * R(1.8f, 3.2f);
+            float z = R(-10, PathEnd - 4f); int side = rng.NextDouble() < .5 ? -1 : 1; float x = PathX(z) + side * R(1.8f, 3.2f);
             Part(g, "버섯", Frustum("원뿔5", 5, 1, 0), fungus, new Vector3(x, H(x, z) + .2f, z), Quaternion.Euler(180, 0, 0), new Vector3(.12f, .18f, .12f), false);
         }
     }
@@ -748,7 +781,7 @@ public class GilchadaForest : MonoBehaviour
         var g = Group("세계수 햇살 (노란 빛)");
         var lights = new List<Light>();
         // 수관 사이로 비스듬히 내리쬐는 스포트라이트
-        Vector3[] aims = { new Vector3(-6, 0, 92), new Vector3(7, 0, 96), new Vector3(-2, 0, 118) };
+        Vector3[] aims = { new Vector3(-6, 0, TREE.z - 14), new Vector3(7, 0, TREE.z - 10), new Vector3(-2, 0, TREE.z + 12) };
         for (int i = 0; i < aims.Length; i++)
         {
             var go = new GameObject($"햇살 {i + 1}");
@@ -973,14 +1006,15 @@ public class GilchadaForest : MonoBehaviour
             Sway(t, 7f, R(1.4f, 2f));
         }
         AddLeafCards(g);
+        ClearGlyphZone(f);
 
         // 하늘이 열리는 타이밍: 입구 연출이 시작될 때 (걸어서 더 들어가야 밝아지던 것 수정)
         var atmo = f.GetComponentInChildren<ForestAtmosphere>(true);
         if (atmo)
         {
             Undo.RecordObject(atmo, "분위기");
-            atmo.darkUntilZ = 84f; atmo.lightFromZ = 96f;   // 연출 없이 걸어 들어와도 결국 밝아짐
-            atmo.revealSeconds = 4f; atmo.revealResetZ = 70f;
+            atmo.darkUntilZ = PathEnd - 2f; atmo.lightFromZ = PathEnd + 10f;   // 연출 없이 걸어 들어와도 결국 밝아짐
+            atmo.revealSeconds = 4f; atmo.revealResetZ = PathEnd - 36f;
         }
         AssetDatabase.SaveAssets();
         Undo.CollapseUndoOperations(ug);
@@ -988,11 +1022,30 @@ public class GilchadaForest : MonoBehaviour
         Debug.Log("[길차다 숲] 시작 숲길을 다시 채우고, 하늘이 열리는 타이밍을 입구 연출에 맞췄어요.");
     }
 
+    // 시작할 때 글자(길차다)가 떠오르는 자리: 덤불·나무·고사리가 글자를 가리지 않게 비움
+    static void ClearGlyphZone(Transform f)
+    {
+        float cx = PathX(-16f);                                  // 체험 시작 자리 (카메라가 이 줄을 따라 정면을 봄)
+        foreach (var n in new[] { WallName, "길가 나무 (길 위를 덮어 초반을 어둡게)", "고사리 · 돌 · 버섯", "시작 숲길" })
+        {
+            var g = f.Find(n); if (g == null) continue;
+            var del = new List<GameObject>();
+            foreach (Transform c in g)
+            {
+                Vector3 lp = c.localPosition;
+                bool low = c.name.StartsWith("고사리") || c.name == "돌" || c.name == "버섯";
+                float half = c.name == "고목" ? 7f : low ? 7.5f : 11f;   // 큰 덤불·나무는 넉넉히 비움
+                if (lp.z > -19f && lp.z < 0f && Mathf.Abs(lp.x - cx) < half) del.Add(c.gameObject);
+            }
+            foreach (var go in del) Undo.DestroyObjectImmediate(go);
+        }
+    }
+
     // ───────────────────────────── 반딧불
     static void BuildFireflies()
     {
         var g = Group("반딧불");
-        MakeFireflies(g, "숲길 반딧불", new Vector3(0, 2.5f, 38), new Vector3(16, 4.5f, 104), 260);
+        MakeFireflies(g, "숲길 반딧불", new Vector3(0, 2.5f, PathEnd / 2f - 8f), new Vector3(34, 4.5f, PathEnd + 16f), 360);
         MakeFireflies(g, "세계수 반딧불", new Vector3(TREE.x, 3, TREE.z), new Vector3(50, 6, 50), 200);
     }
 
@@ -1068,8 +1121,8 @@ public class GilchadaForest : MonoBehaviour
         }
         atmo.sun = sun;
 
-        atmo.treeLight = PointLight(g, "세계수 아래 햇빛", new Vector3(0, 6, 90), "#ffd9a0", 60);
-        atmo.spiritLight = PointLight(g, "세계수 정령빛", new Vector3(0, 18, 106), "#e8f6ff", 80);
+        atmo.treeLight = PointLight(g, "세계수 아래 햇빛", new Vector3(0, 6, TREE.z - 16), "#ffd9a0", 60);
+        atmo.spiritLight = PointLight(g, "세계수 정령빛", new Vector3(0, 18, TREE.z), "#e8f6ff", 80);
 
         foreach (var c in atmo.cameras) { Undo.RecordObject(c, "카메라"); c.farClipPlane = 400; }
         return atmo;
@@ -1097,7 +1150,7 @@ public class GilchadaForest : MonoBehaviour
         for (int i = path.transform.childCount - 1; i >= 0; i--) Undo.DestroyObjectImmediate(path.transform.GetChild(i).gameObject);
 
         var pts = new List<Vector3>();
-        for (float z = -16; z <= 72; z += 8) pts.Add(new Vector3(PathX(z), 1.75f, z));
+        for (float z = -16; z <= PathEnd - 10f; z += 6) pts.Add(new Vector3(PathX(z), 1.75f, z));
         for (int i = 0; i <= 8; i++)
         {
             float a = -Mathf.PI / 2 - i / 8f * Mathf.PI * 1.1f;
@@ -1122,16 +1175,26 @@ public class GilchadaForest : MonoBehaviour
 
     static void PlaceJamo(WordSpace ws, Transform origin)
     {
+        // 굽이진 숲길을 따라 (길이 휘는 바깥쪽에 놓아 걸어가며 정면으로 보이게)
+        float Out(float z) { float d = PathX(z + 3f) - PathX(z - 3f); return d >= 0 ? -1f : 1f; }   // 길이 휘는 반대쪽
+        float[] Z = JamoZ;
         var spots = new[]
         {
-            new Spot { pos = new Vector3(PathX(-4), 5f, -4),       size = 8  },                 // ㄱ 길 위로 걸친 고목
-            new Spot { pos = new Vector3(PathX(10) - 4.5f, 6.5f, 10), size = 12 },              // ㅣ 곧은 고목
-            new Spot { pos = new Vector3(PathX(25), .3f, 25), euler = new Vector3(90, 0, 0), size = 7 }, // ㄹ 길을 가로지른 뿌리
-            new Spot { pos = new Vector3(PathX(42), 5.5f, 42),     size = 10 },                 // ㅊ 기대 선 두 나무
-            new Spot { pos = new Vector3(PathX(54) + 4.5f, 6, 54), size = 11 },                 // ㅏ 가지 뻗은 나무
-            new Spot { pos = new Vector3(PathX(65) - 6, 4.5f, 65), size = 8  },                 // ㄷ 통나무 틀
-            new Spot { pos = new Vector3(PathX(76) + 4.5f, 6, 76), size = 10 },                 // ㅏ 공터 직전
+            new Spot { pos = new Vector3(PathX(Z[0]), 5f, Z[0]),                      size = 8  },  // ㄱ 길 위로 걸친 고목
+            new Spot { pos = new Vector3(PathX(Z[1]) + Out(Z[1]) * 4.5f, 6.5f, Z[1]), size = 12 },  // ㅣ 곧은 고목
+            new Spot { pos = new Vector3(PathX(Z[2]), .3f, Z[2]), euler = new Vector3(90, 0, 0), size = 7 },  // ㄹ 길을 가로지른 뿌리
+            new Spot { pos = new Vector3(PathX(Z[3]), 5.5f, Z[3]),                    size = 10 },  // ㅊ 기대 선 두 나무
+            new Spot { pos = new Vector3(PathX(Z[4]) + Out(Z[4]) * 4.5f, 6, Z[4]),    size = 11 },  // ㅏ 가지 뻗은 나무
+            new Spot { pos = new Vector3(PathX(Z[5]) + Out(Z[5]) * 6f, 4.5f, Z[5]),   size = 8  },  // ㄷ 통나무 틀
+            new Spot { pos = new Vector3(PathX(Z[6]) + Out(Z[6]) * 4.5f, 6, Z[6]),    size = 10 },  // ㅏ 공터 직전
         };
+        // 길 방향을 바라보게 (휘어진 길에서도 걸어오는 쪽에서 보이게)
+        for (int i = 0; i < spots.Length; i++)
+        {
+            float z = spots[i].pos.z;
+            float yaw = Mathf.Atan2(PathX(z + 2f) - PathX(z - 2f), 4f) * Mathf.Rad2Deg;
+            spots[i].euler = new Vector3(spots[i].euler.x, spots[i].euler.y + yaw, spots[i].euler.z);
+        }
         var pieces = ws.Pieces.OrderBy(p => p.syllableIndex).ThenBy(p => (int)p.role).ToArray();
         if (pieces.Length == 0) { EditorUtility.DisplayDialog("길차다 숲", "자모가 없어요. 단어 공간 도구로 자모를 먼저 만들어 주세요.", "확인"); return; }
 
@@ -1322,7 +1385,7 @@ public class GilchadaForest : MonoBehaviour
             Undo.RecordObject(atmo, "아침 숲");
             // 숲길: 잎 그늘로 주변은 어둡게 가라앉고, 길에 떨어지는 햇살로 시선이 모이게
             // 공터로 나서는 순간 확 바뀌도록 바뀌는 구간을 짧게 (공터 가장자리 z≈86)
-            atmo.darkUntilZ = 84f; atmo.lightFromZ = 96f;
+            atmo.darkUntilZ = PathEnd - 2f; atmo.lightFromZ = PathEnd + 10f;
             atmo.fogDark = Hex("#1b2b24"); atmo.fogLight = Hex("#bcd8d0");
             atmo.densityDark = .026f; atmo.densityLight = .011f;
             atmo.ambientSky = Hex("#9cc2ae"); atmo.ambientEquator = Hex("#3f5d4a"); atmo.ambientGround = Hex("#1f2a1c");
@@ -1362,7 +1425,10 @@ public class GilchadaForest : MonoBehaviour
             Undo.RegisterCreatedObjectUndo(g.gameObject, "숲길 햇살");
             g.SetParent(f, false);
             var shaft = ShaftMaterial();
-            foreach (float z in new[] { -8f, 17f, 33f, 48f, 60f, 71f })
+            var pools = new List<float>();
+            for (float pz = -8f; pz < PathEnd - 10f; pz += 14f) pools.Add(pz);
+            int poolIndex = 0;
+            foreach (float z in pools)
             {
                 var aim = new Vector3(PathX(z) + Random.Range(-.8f, .8f), H(PathX(z), z), z);
                 var from = aim + new Vector3(-7, 30, -9);
@@ -1373,7 +1439,7 @@ public class GilchadaForest : MonoBehaviour
                 var l = lgo.AddComponent<Light>();
                 l.type = LightType.Spot; l.color = Hex("#ffe2a6"); l.intensity = 2.2f; l.range = 45;
                 l.spotAngle = 14; l.innerSpotAngle = 4; l.shadows = LightShadows.None;
-                if (z != 17f && z != 60f) continue; // 빛줄기는 두 군데만 (빛 웅덩이는 모두)
+                if (poolIndex++ % 4 != 1) continue; // 빛줄기는 몇 군데만 (빛 웅덩이는 모두)
                 var cone = OpenCone();
                 Part(g, "빛줄기", cone, shaft, aim, Quaternion.FromToRotation(Vector3.up, (from - aim).normalized), new Vector3(2.4f, 30, 2.4f), false);
             }
@@ -1506,6 +1572,8 @@ class GilchadaForestInspector : Editor
         if (GUILayout.Button("⑥ 다듬기 (빛줄기 줄이기 · 공터 나무 채우기 · 시작 부분 비우기)", GUILayout.Height(28))) f.ButtonPolish();
         if (GUILayout.Button("⑦ 시작 숲길 채우기 + 하늘 열림 타이밍", GUILayout.Height(28))) f.ButtonStartForest();
         if (GUILayout.Button("카메라 경로만 다시 숲길로", GUILayout.Height(24))) f.ButtonCameraPath();
+        EditorGUILayout.Space(6);
+        if (GUILayout.Button("★ 새 숲길 모양으로 전체 다시 만들기 (①④⑤⑥⑦② 한 번에)", GUILayout.Height(34))) f.ButtonRebuildAll();
     }
 }
 #endif

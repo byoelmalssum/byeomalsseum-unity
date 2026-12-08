@@ -19,6 +19,7 @@ public class GilchadaShards : GilchadaShardsBase
     [Header("세계수 깨우기 (마지막 조각)")]
     [Tooltip("처음 세계수 크기 (원래 크기 대비) — 묘목처럼 작게")] [Range(0.1f, 1f)] public float frailScale = 0.2f;
     [Tooltip("처음 몸통 굵기 (가늘수록 어린 나무)")] [Range(0.3f, 1f)] public float frailThickness = 0.5f;
+    [Tooltip("묘목일 때 땅에 묻히는 깊이 (m) — 뿌리가 땅 위로 드러나지 않게")] public float frailSink = 1.3f;
     [Tooltip("다 자란 세계수 크기 (원래 크기 대비)")] [Range(1f, 3f)] public float grownScale = 1.5f;
     [Tooltip("병들었을 때 색이 바랜 정도")] [Range(0f, 1f)] public float frailFade = 0.6f;
     [Tooltip("세계수 중심에서 이 거리(m) 안으로 들어오면 시작")] public float startRadius = 22f;
@@ -399,7 +400,7 @@ public class GilchadaShards : GilchadaShardsBase
             float elev = Rf(18f, 38f) * Mathf.Deg2Rad;                          // 옆으로 넓게
             Vector3 dir = (radial * Mathf.Cos(elev) + Vector3.up * Mathf.Sin(elev)).normalized;
             float rAt = Mathf.Lerp(topR * 1.9f, topR, y / topY) * 0.3f;               // 몸통 안쪽에서 시작
-            AddTwig(new Vector3(radial.x * rAt, y, radial.z * rAt), dir, Rf(17f, 24f), Rf(1.7f, 2.2f), 0, Rf(0.03f, 0.32f), 0f, 0f);
+            AddTwig(new Vector3(radial.x * rAt, y, radial.z * rAt), dir, Rf(17f, 24f), Rf(1.7f, 2.2f), 0, Rf(0.03f, 0.32f), Rf(0.22f, 0.34f), 0f);   // 묘목일 때도 짧은 가지가 조금 나와 있음
         }
 
         // 잎: 가지 끝마다 잎 뭉치 (원래 수관 잎을 복사해서 씀)
@@ -485,7 +486,8 @@ public class GilchadaShards : GilchadaShardsBase
             side = side.normalized * (c % 2 == 0 ? 1f : -1f);
             Vector3 cd = (tan * 0.75f + side * Rf(0.45f, 0.8f) + Vector3.up * Rf(0.05f, 0.3f)).normalized;
             float childT0 = t0 + f * tw.dur * 0.85f + Rf(0f, 0.06f);
-            AddTwig(at, cd, len * Rf(0.42f, 0.6f) * (1f - f * 0.3f), tw.rad[idx] * 0.72f, depth + 1, childT0, 0f, 0f);
+            float childMin = (minVis > 0f && f < minVis * 0.85f) ? 0.3f : 0f;   // 이미 보이는 부분에서 나온 곁가지는 묘목 때도 살짝
+            AddTwig(at, cd, len * Rf(0.42f, 0.6f) * (1f - f * 0.3f), tw.rad[idx] * 0.72f, depth + 1, childT0, childMin, 0f);
         }
     }
     int Rn(int a, int b) => a + gr.Next(b - a);
@@ -571,6 +573,8 @@ public class GilchadaShards : GilchadaShardsBase
         float size = Mathf.Lerp(frailScale, grownScale, e);
         float thin = Mathf.Lerp(frailThickness, 1f, OutCubic(trunkG * 1.15f));
         tree.localScale = Vector3.Scale(treeBaseScale, new Vector3(size * thin, size, size * thin));
+        // 묘목일 땐 뿌리·밑동이 땅 위로 드러나지 않게 살짝 땅에 묻힘 → 자라면서 올라옴
+        tree.position = treeBase - Vector3.up * (frailSink * (1f - e));
         for (int i = 0; i < wideGroups.Count; i++)
             if (wideGroups[i]) wideGroups[i].localScale = Vector3.Scale(wideScales[i], new Vector3(1f / thin, 1f, 1f / thin));
         AnimateParts(trunkG, leafG);
@@ -578,8 +582,6 @@ public class GilchadaShards : GilchadaShardsBase
 
         // 색: 병든 잿빛 → 원래 색. 뿌리는 ①에서 민트빛으로 차오름
         float fade = frailFade * (1f - grow);
-        Color mint = new Color(0.45f, 1f, 0.85f);
-        float rootGlow = rootG * Mathf.Lerp(1f, 0.25f, trunkG);   // 빛이 줄기로 올라가면 뿌리는 은은하게
         for (int k = 0; k < treeRends.Count; k++)
         {
             var r = treeRends[k];
@@ -593,7 +595,7 @@ public class GilchadaShards : GilchadaShardsBase
                 float gr = c.r * .3f + c.g * .59f + c.b * .11f;
                 Color dull = new Color(gr * 1.05f, gr * .95f, gr * .85f, c.a) * 0.7f;     // 병든 잿빛
                 Color col = Color.Lerp(c, dull, fade);
-                if (isRoot) col = Color.Lerp(col, mint * 1.6f, rootGlow * 0.6f);
+                // 뿌리·밑동도 나무 색 그대로 (빛은 '뿌리 빛' 조명으로만 표현)
                 col.a = c.a;
                 r.GetPropertyBlock(block, i);
                 block.SetColor(BaseColorId, col);

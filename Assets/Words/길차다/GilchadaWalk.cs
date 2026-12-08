@@ -105,6 +105,65 @@ public class GilchadaWalk : MonoBehaviour
         }
 
         if (entranceZone == null || walkTo == null || lookAt == null) CreateIntroPoints();
+        // 숲길이 길어지기 전 자리(세계수에서 너무 멀리)에 남아 있으면 새 자리로
+        if (Mathf.Abs(entranceZone.transform.localPosition.z - (GilchadaForest.PathEnd - 6f)) > 15f) PlaceIntroPoints();
+    }
+
+    // ───────────────────────────── 시작할 때 떠오르는 글자(길차다)를 가리는 덤불·나무 치우기
+    // 시작 자리에서 글자가 뜨는 자리까지 시선을 여러 줄 쏴서, 걸리는 풀·나무는 통째로 숨김
+    System.Collections.IEnumerator Start()
+    {
+        yield return null;                                   // 시작 자리가 정해진 다음
+        ClearGlyphView();
+    }
+
+    static readonly string[] plantNames = { "덤불", "활엽수", "고목", "침엽수", "고사리 (흔들림)", "돌", "버섯" };
+
+    void ClearGlyphView()
+    {
+        var ws = FindAnyObjectByType<WordSpace>();
+        Transform sp = ec.startPoint ? ec.startPoint : ec.transform;
+        Camera cam = ec.Cam ? ec.Cam : Camera.main;
+        if (!cam) return;
+        float d = ReadFloat(ws, "glyphDistance", 6f), sw = ReadFloat(ws, "glyphScreenWidth", .65f);
+        float hfov = Camera.VerticalToHorizontalFieldOfView(cam.fieldOfView, cam.aspect);
+        float W = 2f * d * Mathf.Tan(hfov * .5f * Mathf.Deg2Rad) * sw * 1.25f, Hh = W * .55f;
+        Vector3 eye = sp.position, c = eye + sp.forward * d;
+        var targets = new System.Collections.Generic.List<Vector3>();
+        for (int i = 0; i <= 8; i++)
+            for (int j = 0; j <= 4; j++)
+                targets.Add(c + sp.right * Mathf.Lerp(-W / 2, W / 2, i / 8f) + sp.up * Mathf.Lerp(-Hh / 2, Hh / 2, j / 4f));
+
+        int hidden = 0;
+        var done = new System.Collections.Generic.HashSet<Transform>();
+        foreach (var r in origin.GetComponentsInChildren<Renderer>())
+        {
+            if (r is ParticleSystemRenderer || !r.enabled) continue;
+            var b = r.bounds;
+            if (b.size.x > 60f || b.size.z > 60f) continue;          // 땅·숲길
+            b.Expand(.3f);
+            bool hit = b.Contains(eye);
+            if (!hit)
+                foreach (var t in targets)
+                {
+                    Vector3 v = t - eye; float len = v.magnitude; float dist;
+                    if (b.IntersectRay(new Ray(eye, v / len), out dist) && dist < len) { hit = true; break; }
+                }
+            if (!hit) continue;
+            Transform plant = null;
+            for (var x = r.transform; x && x != origin; x = x.parent)
+                if (System.Array.IndexOf(plantNames, x.name) >= 0) { plant = x; break; }
+            if (plant == null) { if (r.name == "잎" || r.name == "잎 카드" || r.name == "줄기") { r.enabled = false; hidden++; } continue; }
+            if (done.Add(plant)) { plant.gameObject.SetActive(false); hidden++; }
+        }
+        if (hidden > 0) Debug.Log($"[길차다 걷기] 시작 글자를 가리던 풀·나무 {hidden}개를 치웠어요.");
+    }
+
+    static float ReadFloat(object o, string name, float fallback)
+    {
+        if (o == null) return fallback;
+        var f = o.GetType().GetField(name);
+        return f != null && f.FieldType == typeof(float) ? (float)f.GetValue(o) : fallback;
     }
 
     void LateUpdate()
@@ -240,7 +299,7 @@ public class GilchadaWalk : MonoBehaviour
         {
             var go = new GameObject("입구 감지 상자 (여기 들어오면 시작)");
             go.transform.SetParent(root, false);
-            go.transform.localPosition = new Vector3(0, 3, 80);
+            go.transform.localPosition = new Vector3(0, 3, GilchadaForest.PathEnd - 6f);
             var box = go.AddComponent<BoxCollider>();
             box.isTrigger = true;           // 부딪히지 않음 (감지만)
             box.size = new Vector3(26, 8, 6);
@@ -250,7 +309,7 @@ public class GilchadaWalk : MonoBehaviour
         {
             walkTo = new GameObject("걸어갈 자리").transform;
             walkTo.SetParent(root, false);
-            walkTo.localPosition = new Vector3(0, 0, 87);
+            walkTo.localPosition = new Vector3(0, 0, GilchadaForest.PathEnd + 1f);
         }
         if (lookAt == null)
         {
@@ -258,6 +317,16 @@ public class GilchadaWalk : MonoBehaviour
             lookAt.SetParent(root, false);
             lookAt.localPosition = new Vector3(GilchadaForest.TREE.x, 30, GilchadaForest.TREE.z);
         }
+    }
+
+    // 숲길 모양이 바뀌었을 때: 입구 상자·걸어갈 자리·올려다볼 곳을 새 세계수 자리에 맞춰 옮김
+    public void PlaceIntroPoints()
+    {
+        CreateIntroPoints();
+        float zEnter = GilchadaForest.PathEnd - 6f, zWalk = GilchadaForest.PathEnd + 1f;
+        entranceZone.transform.localPosition = new Vector3(GilchadaForest.PathX(zEnter), 3, zEnter);
+        walkTo.localPosition = new Vector3(GilchadaForest.PathX(zWalk), 0, zWalk);
+        lookAt.localPosition = new Vector3(GilchadaForest.TREE.x, 30, GilchadaForest.TREE.z);
     }
 
     void OnDrawGizmos()
@@ -278,10 +347,10 @@ class GilchadaWalkInspector : Editor
         DrawDefaultInspector();
         var w = (GilchadaWalk)target;
         EditorGUILayout.Space(6);
-        if (GUILayout.Button("세계수 입구 연출 자리 만들기", GUILayout.Height(28)))
+        if (GUILayout.Button("세계수 입구 연출 자리 만들기 · 새 숲길에 맞추기", GUILayout.Height(28)))
         {
             Undo.RecordObject(w, "입구 연출");
-            w.CreateIntroPoints();
+            w.PlaceIntroPoints();
             EditorUtility.SetDirty(w);
         }
         EditorGUILayout.HelpBox("만들어진 '세계수 입구 연출' 안의 노란 상자·점을 씬에서 옮기면 연출 위치가 바뀌어요.", MessageType.Info);
