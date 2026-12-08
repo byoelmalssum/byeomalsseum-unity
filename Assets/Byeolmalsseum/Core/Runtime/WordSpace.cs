@@ -327,9 +327,7 @@ namespace Byeolmalsseum
             if (pausePanel)
             {
                 pausePanel.SetActive(p);
-                bool canEnd = Time.time - exploreStartTime >= endButtonDelay;
-                if (endButton) endButton.SetActive(canEnd);
-                if (endLockedMsg) endLockedMsg.SetActive(!canEnd);
+                if (endButton) endButton.SetActive(true);
             }
         }
 
@@ -393,11 +391,10 @@ namespace Byeolmalsseum
             resume.onClick.AddListener(() => SetPaused(false));
 
             MakeText(pausePanel.transform, "잠시 멈춤", 44, new Vector2(.5f, .5f), new Vector2(0, 130), new Vector2(800, 70));
-            MakeText(pausePanel.transform, "계속 둘러보려면 화면을 클릭하거나 ESC를 누르세요", 24, new Vector2(.5f, .5f), new Vector2(0, 70), new Vector2(1200, 50))
+            MakeText(pausePanel.transform, "이어서 하려면 화면을 클릭하거나 ESC를 누르세요", 24, new Vector2(.5f, .5f), new Vector2(0, 70), new Vector2(1200, 50))
                 .color = new Color(1, 1, 1, .75f);
-            endLockedMsg = MakeText(pausePanel.transform, "조금 더 둘러본 뒤에 체험을 끝낼 수 있어요", 22, new Vector2(.5f, .5f), new Vector2(0, -30), new Vector2(1000, 50)).gameObject;
-
-            endButton = new GameObject("체험 종료 버튼", typeof(RectTransform), typeof(Image), typeof(Button), typeof(Outline));
+            // ESC 메뉴 = 일시정지. 체험은 각 공간의 조건(빛 조각 다 모으기 등)을 채우면 FinishExperience()로 저절로 끝남
+            endButton = new GameObject("게임 재개 버튼", typeof(RectTransform), typeof(Image), typeof(Button), typeof(Outline));
             endButton.transform.SetParent(pausePanel.transform, false);
             var rt = endButton.GetComponent<RectTransform>();
             rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(.5f, .5f);
@@ -413,8 +410,8 @@ namespace Byeolmalsseum
             cb.highlightedColor = new Color(.75f, .85f, 1f);
             cb.pressedColor = new Color(.6f, .7f, .9f);
             btn.colors = cb;
-            btn.onClick.AddListener(FinishExperience);
-            MakeText(endButton.transform, endButtonText, 28, new Vector2(.5f, .5f), Vector2.zero, new Vector2(260, 76));
+            btn.onClick.AddListener(() => SetPaused(false));
+            MakeText(endButton.transform, "게임 재개", 28, new Vector2(.5f, .5f), Vector2.zero, new Vector2(260, 76));
 
             pausePanel.SetActive(false);
         }
@@ -463,28 +460,10 @@ namespace Byeolmalsseum
 
         void Update()
         {
-            // 작업용 카메라 전환은 에디터에서만 (전시용 빌드에서는 관람객이 Tab을 눌러도 무시)
-            if (Application.isEditor && BmInput.Down(BmKey.Tab)) SetWorkCameraActive(!WorkCameraActive);
-
             if (CurrentPhase != Phase.체험 || WorkCameraActive) return;
             if (BmInput.Down(BmKey.Esc)) SetPaused(!paused);
             // 에디터에서 ESC로 커서가 풀리거나 창 밖을 눌러 잠금이 풀리면 → 메뉴 열기
             else if (!paused && Cursor.lockState != CursorLockMode.Locked) SetPaused(true);
-        }
-
-        GUIStyle hintStyle;
-        void OnGUI()
-        {
-            if (!Application.isEditor) return; // 전시용 빌드에서는 안 보임
-            if (hintStyle == null)
-            {
-                hintStyle = new GUIStyle(GUI.skin.label) { font = uiFont, fontSize = 16 };
-                hintStyle.normal.textColor = new Color(1, 1, 1, .8f);
-            }
-            string msg = WorkCameraActive
-                ? "작업용 카메라 · 우클릭 드래그 둘러보기 · WASD 이동 · Q/E 아래/위 · Shift 빠르게 · Tab 체험 카메라로"
-                : $"[{CurrentPhase}]  Tab: 작업용 카메라";
-            GUI.Label(new Rect(12, 8, 1400, 28), msg, hintStyle);
         }
 
         // ───────────────────────────── 이징
