@@ -1,0 +1,97 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &3861440046128374345
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8307057717532014081}
+  - component: {fileID: 4576802948908224219}
+  m_Layer: 0
+  m_Name: Salcheon Maepjja Planet
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8307057717532014081
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3861440046128374345}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.10404, y: -0, z: -0.70704}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4576802948908224219
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3861440046128374345}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b404ac15ecf7f4f4db0af4a3404bff85, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SalcheonMaepjjaPlanet
+  iceMaterial: {fileID: 2100000, guid: 4a2e7e9c84f83324380cc5ba46baaa8f, type: 2}
+  cloudMaterial: {fileID: 2100000, guid: 1ec9925c59057094b9f5d2b29eac9f5b, type: 2}
+  radius: 1
+  subdivisions: 6
+  lumpiness: 0.015
+  seed: 11
+  craterCount: 25
+  craterSizeMin: 0.07
+  craterSizeMax: 0.4
+  craterDepth: 0.0665
+  craterRim: 0.012
+  craterSmoothness: 0.3
+  iceSmoothness: 0.246
+  iceSpecular: 0.48
+  iceReflection: 0.492
+  iceDepth: 0.6
+  frost: 0.2
+  frostCoverage: 0.559
+  frostEdge: 0.8
+  needleDensity: 18
+  needleLength: 0.85
+  needleThickness: 0.0508
+  frostWhiteness: 0.78
+  grainAmount: 0.5
+  grainScale: 70
+  frostBump: 0.003
+  frostSparkle: 1.49
+  frostColor: {r: 0.74869347, g: 0.8584527, b: 0.97735846, a: 1}
+  cloudAmount: 0.859
+  cloudOpacity: 0.7
+  cloudScale: 3.02
+  cloudSoftness: 0.287
+  cloudHeight: 0.03
+  cloudColor: {r: 0.2, g: 0.26, b: 0.33, a: 1}
+  cloudColor2: {r: 0.03, g: 0.04, b: 0.06, a: 1}
+  cloudDrift: 0.05
+  black: {r: 0.1255393, g: 0.1291107, b: 0.1433962, a: 1}
+  gray: {r: 0.36909932, g: 0.40130353, b: 0.4528302, a: 1}
+  blueGray: {r: 0.39389098, g: 0.45769057, b: 0.5245282, a: 1}
+  dullSky: {r: 0.6073763, g: 0.6700784, b: 0.7283019, a: 1}
+  paleSky: {r: 0.5493343, g: 0.5897615, b: 0.6301887, a: 1}
+  colorScale: 2.32
+  colorSoftness: 0.684
+  darkAmount: 0.576
+  coldRim: 0.657
+  rimColor: {r: 0.6088571, g: 0.62309307, b: 0.6377357, a: 1}
+  brightness: 0.6
+  spin: 1
+  spinAxis: {x: 0.1, y: 1, z: 0}
+  spinSpeed: 3
+  addCollider: 1

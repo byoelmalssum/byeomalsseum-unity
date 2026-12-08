@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &5954286013357994614
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8540765156323054566}
+  - component: {fileID: 8694873735053618425}
+  m_Layer: 0
+  m_Name: NonteulGosat
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8540765156323054566
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5954286013357994614}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0, y: -0, z: -0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8694873735053618425
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5954286013357994614}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 591c06c6e77a5264f8bc051cd7bb7d92, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NonteulGosatPlanet
+  surfaceMaterial: {fileID: 2100000, guid: 85e59e66d8ae5394b85f6b494625512f, type: 2}
+  radius: 1
+  subdivisions: 7
+  seed: 7
+  outlineLumpiness: 0.03
+  mountainHeight: 0.0824
+  mountainScale: 2.2
+  mountainSharpness: 2.3
+  winding: 0.6
+  plotAmount: 0.32
+  plotScale: 1
+  plotHeight: 0.0414
+  plotEdgeSoftness: 0.02
+  plotFlatness: 0.75
+  fieldRatio: 0.571
+  pathScale: 0.5
+  pathWidth: 0.014
+  pathDepth: 0.012
+  ringPath: 1
+  ringGap: 0.035
+  spin: 1
+  spinAxis: {x: 0.1, y: 1, z: 0}
+  spinSpeed: 5
+  addCollider: 1

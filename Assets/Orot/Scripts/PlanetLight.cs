@@ -29,8 +29,13 @@ public class PlanetLight : MonoBehaviour
     public Color starlightColor = new Color(1f, .92f, .66f);
 
     [Header("다 밝혀졌을 때")]
+    [Tooltip("후광·빛 가루 색. 투명(A=0)이면 행성 재질 색을 자동으로 씀")] public Color planetColor = new Color(0, 0, 0, 0);
     public Color flashColor = new Color(1f, .93f, .7f);
     public float flashIntensity = 6f;
+    [Tooltip("불이 켜진 뒤 행성 자체가 계속 빛나는 정도 (0 = 안 빛남)")] [Range(0, 2)] public float litGlow = .35f;
+    [Tooltip("행성 뒤 후광 밝기")] [Range(0, 3)] public float auraStrength = .8f;
+    [Tooltip("후광 크기 (행성 크기의 몇 배)")] [Range(1, 5)] public float auraSize = 2.6f;
+    [Tooltip("별빛이 들어갈 때·번쩍일 때 행성 표면이 밝아지는 정도")] [Range(0, 2)] public float flashGlow = .5f;
     [Tooltip("행성이 도는 속도 (도/초)")] public float spin = 8f;
     public UnityEvent onLit;
 
@@ -54,8 +59,15 @@ public class PlanetLight : MonoBehaviour
     {
         mpb = new MaterialPropertyBlock();
         baseScale = transform.localScale;
-        rends.AddRange(GetComponentsInChildren<MeshRenderer>());
-        if (rends.Count > 0)
+        RefreshRenderers();
+        var sc = GetComponentInChildren<SphereCollider>();           // 팀원 행성 프리팹은 구 콜라이더로 크기를 잼 (털 때문에 화면 크기가 부풀려지지 않게)
+        if (sc != null)
+        {
+            center = sc.transform.TransformPoint(sc.center);
+            Vector3 ls = sc.transform.lossyScale;
+            size = sc.radius * 2f * Mathf.Max(ls.x, ls.y, ls.z);
+        }
+        else if (rends.Count > 0)
         {
             Bounds b = rends[0].bounds;
             foreach (var r in rends) b.Encapsulate(r.bounds);
@@ -188,10 +200,10 @@ public class PlanetLight : MonoBehaviour
         for (float t = 0; t < .5f; t += Time.deltaTime)
         {
             float k = 1 - t / .5f;
-            if (lit < .999f) foreach (var r in rends) SetGlow(r, starlightColor * strength * k);
+            if (lit < .999f) glow = starlightColor * strength * k;
             yield return null;
         }
-        if (lit < .999f) SetLit(lit);
+        glow = Color.clear;
     }
 
     // 퍼지는 빛 고리 (항상 카메라를 봄)
@@ -216,14 +228,14 @@ public class PlanetLight : MonoBehaviour
         var q = Billboard("후광", GlowTex(), Color.clear);
         var m = q.GetComponent<MeshRenderer>().material;
         Color c = Color.Lerp(PlanetColor(), starlightColor, .4f);
-        q.localScale = Vector3.one * size * 2.6f;
+        q.localScale = Vector3.one * size * auraSize;
         for (float t = 0; ; t += Time.deltaTime)
         {
             Face(q, .2f);
             float fade = Mathf.Clamp01(t / 1.5f);
             float breathe = .8f + .2f * Mathf.Sin(t * 1.3f);
-            bool shown = rends.Count == 0 || rends[0].enabled;     // 행성이 숨겨져 있으면 후광도 숨김
-            m.SetColor("_BaseColor", shown ? c * (.55f * fade * breathe) : Color.clear);
+            bool shown = !Hidden;                                    // 행성이 숨겨져 있으면 후광도 숨김
+            m.SetColor("_BaseColor", shown ? c * (auraStrength * fade * breathe) : Color.clear);
             yield return null;
         }
     }
@@ -322,9 +334,10 @@ public class PlanetLight : MonoBehaviour
         {
             float k = t < .25f ? t / .25f : 1 - (t - .25f) / 1.55f;
             l.intensity = flashIntensity * Mathf.Clamp01(k);
-            foreach (var r in rends) SetGlow(r, flashColor * (2f * Mathf.Clamp01(k)));
+            glow = flashColor * (2f * Mathf.Clamp01(k));
             yield return null;
         }
+        glow = Color.clear;
         SetLit(1);
         Destroy(lgo);
     }
@@ -377,7 +390,8 @@ public class PlanetLight : MonoBehaviour
 
     Color PlanetColor()
     {
-        foreach (var r in rends)
+        if (planetColor.a > 0) return new Color(planetColor.r, planetColor.g, planetColor.b, 1);
+        foreach (var r in GetComponentsInChildren<MeshRenderer>(true))   // 꺼 둔 임시 공 색도 참고
             foreach (var m in r.sharedMaterials)
                 if (m && m.HasProperty("_BaseColor")) return m.GetColor("_BaseColor");
         return starlightColor;
@@ -428,14 +442,60 @@ public class PlanetLight : MonoBehaviour
     }
 
     // ───────────────────────────── 색 · 밝기 (재질 파일은 건드리지 않음)
-    void SetLit(float k)
+    // 행성우주 연출에서 잠깐 숨길 때 (PlanetFinale)
+    public bool Hidden { get; set; }
+    Color glow = Color.clear;           // 잠깐 더해지는 빛 (흡수·번쩍)
+    static readonly int LitAmountID = Shader.PropertyToID("_LitAmount");
+    static readonly int LitBrightID = Shader.PropertyToID("_LitBright");
+    static readonly int GlowColorID = Shader.PropertyToID("_GlowColor");
+
+    void SetLit(float k) { lit = k; }
+
+    // 처음부터 꺼 둔 렌더러(예: 모델을 자식으로 넣고 꺼 둔 임시 공)는 계속 꺼진 채로 둠
+    readonly HashSet<Renderer> ignored = new HashSet<Renderer>();
+    bool ignoredReady;
+
+    void RefreshRenderers()
     {
-        lit = k;
-        if (k >= .999f) { foreach (var r in rends) r.SetPropertyBlock(null); return; }
-        float bright = Mathf.Lerp(dimness, 1f, k);
+        if (!ignoredReady)
+        {
+            foreach (var r in GetComponentsInChildren<MeshRenderer>(true)) if (!r.enabled) ignored.Add(r);
+            ignoredReady = true;
+        }
+        rends.Clear();
+        foreach (var r in GetComponentsInChildren<MeshRenderer>(true)) if (!ignored.Contains(r)) rends.Add(r);
+    }
+
+    // 매 프레임 끝에 색을 입힘
+    // (팀원 행성 스크립트가 풀·털 메시를 나중에 만들거나 다시 만들어도 항상 따라가게)
+    void LateUpdate()
+    {
+        if (mpb == null) return;
+        RefreshRenderers();
+        float bright = Mathf.Lerp(dimness, 1f, lit);
+        Color pc = PlanetColor();
+        Color keep = pc * (litGlow * lit);                     // 켜진 뒤 계속 빛나는 빛
         foreach (var r in rends)
         {
+            if (r == null) continue;
+            r.enabled = !Hidden;
             var mats = r.sharedMaterials;
+
+            // ① 흑백 기능이 있는 셰이더 (팀원 행성: _LitAmount) → 렌더러 전체에 한 번
+            bool custom = false;
+            foreach (var m in mats) if (m && m.HasProperty(LitAmountID)) { custom = true; break; }
+            if (custom)
+            {
+                r.GetPropertyBlock(mpb);                              // 팀원 스크립트가 넣은 값은 그대로 두고
+                mpb.SetFloat(LitAmountID, lit);
+                mpb.SetFloat(LitBrightID, bright);
+                mpb.SetColor(GlowColorID, glow * flashGlow + keep * .5f);
+                r.SetPropertyBlock(mpb);
+                continue;
+            }
+
+            // ② 일반 URP Lit 재질 (임시 공 등)
+            if (lit >= .999f && glow.maxColorComponent <= 0f && litGlow <= 0f) { r.SetPropertyBlock(null); continue; }
             for (int i = 0; i < mats.Length; i++)
             {
                 if (mats[i] == null) continue;
@@ -444,25 +504,13 @@ public class PlanetLight : MonoBehaviour
                 {
                     Color c = mats[i].GetColor("_BaseColor");
                     float g = c.r * .3f + c.g * .59f + c.b * .11f;   // 흑백
-                    Color m = Color.Lerp(new Color(g, g, g), c, k) * bright;
+                    Color m = Color.Lerp(new Color(g, g, g), c, lit) * bright;
                     mpb.SetColor("_BaseColor", new Color(m.r, m.g, m.b, c.a));
                 }
                 if (mats[i].HasProperty("_EmissionColor"))
-                    mpb.SetColor("_EmissionColor", mats[i].GetColor("_EmissionColor") * k);
+                    mpb.SetColor("_EmissionColor", mats[i].GetColor("_EmissionColor") * lit + glow * flashGlow * 2f + keep);
                 r.SetPropertyBlock(mpb, i);
             }
-        }
-    }
-
-    void SetGlow(MeshRenderer r, Color extra)
-    {
-        var mats = r.sharedMaterials;
-        for (int i = 0; i < mats.Length; i++)
-        {
-            if (mats[i] == null || !mats[i].HasProperty("_EmissionColor")) continue;
-            r.GetPropertyBlock(mpb, i);
-            mpb.SetColor("_EmissionColor", mats[i].GetColor("_EmissionColor") + extra);
-            r.SetPropertyBlock(mpb, i);
         }
     }
 

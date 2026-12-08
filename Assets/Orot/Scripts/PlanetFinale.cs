@@ -61,12 +61,23 @@ public class PlanetFinale : MonoBehaviour
         {
             // 다른 행성은 숨기고 이 행성만 가까이 (첫 화면부터)
             foreach (var p in others) Show(p, false);
-            Bounds bb = new Bounds(hero.transform.position, Vector3.zero);
-            bool any = false;
-            foreach (var r in hero.GetComponentsInChildren<Renderer>())
-            { if (!any) { bb = r.bounds; any = true; } else bb.Encapsulate(r.bounds); }
-            Vector3 c = bb.center;
-            float size = Mathf.Max(.5f, bb.size.x, bb.size.y, bb.size.z);
+            Vector3 c; float size;
+            var col = hero.GetComponentInChildren<SphereCollider>();
+            if (col != null)
+            {
+                c = col.transform.TransformPoint(col.center);
+                Vector3 ls = col.transform.lossyScale;
+                size = col.radius * 2f * Mathf.Max(ls.x, ls.y, ls.z);
+            }
+            else
+            {
+                Bounds bb = new Bounds(hero.transform.position, Vector3.zero);
+                bool any = false;
+                foreach (var r in hero.GetComponentsInChildren<Renderer>())
+                { if (!r.enabled) continue; if (!any) { bb = r.bounds; any = true; } else bb.Encapsulate(r.bounds); }
+                c = bb.center;
+                size = Mathf.Max(.5f, bb.size.x, bb.size.y, bb.size.z);
+            }
             Vector3 dir = (c - farPos).normalized;
             cam.transform.position = c - dir * size * closeDistance;
             Vector3 lookAt = c - farRot * Vector3.up * size * closeLift;   // 행성이 화면 살짝 위쪽에 오도록
@@ -103,7 +114,7 @@ public class PlanetFinale : MonoBehaviour
     // ───────────────────────────── 행성 숨기기 · 나타나기
     void Show(PlanetLight p, bool on)
     {
-        foreach (var r in p.GetComponentsInChildren<Renderer>()) r.enabled = on;
+        p.Hidden = !on;                                   // 실제로 끄고 켜는 건 PlanetLight가 함
     }
 
     IEnumerator PopIn(PlanetLight p)

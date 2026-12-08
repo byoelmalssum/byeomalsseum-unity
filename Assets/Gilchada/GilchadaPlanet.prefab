@@ -1,0 +1,129 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &3187360528379899801
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 9045590776839166731}
+  - component: {fileID: 4573857280695499047}
+  - component: {fileID: 1991072721061704299}
+  m_Layer: 0
+  m_Name: GilchadaPlanet
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &9045590776839166731
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3187360528379899801}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0, y: -0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4573857280695499047
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3187360528379899801}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 36583c9b4c970104191542fe252fd834, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GilchadaUbukPlanet
+  radius: 1
+  subdivisions: 5
+  lumpiness: 0.07
+  lumpScale: 1.5
+  seed: 7
+  furMaterial: {fileID: 2100000, guid: db002295a96b71e46954b50acd6d5fdc, type: 2}
+  shellCount: 48
+  furLength: 0.28
+  strandDensity: 150
+  strandThickness: 0.8
+  clumpDensity: 34
+  clumpStrength: 0.8
+  messiness: 0.75
+  droop: 0.2
+  windStrength: 0.12
+  windSpeed: 1
+  rootAmount: 0.81
+  rootScale: 4
+  rootWarp: 0.73
+  rootWidth: 0.089
+  rootHeight: 0.038
+  rootColor: {r: 0.23018861, g: 0.14519942, b: 0.105973616, a: 1}
+  rootDarkColor: {r: 0.15, g: 0.1, b: 0.08, a: 1}
+  brightGreen: {r: 0.3802302, g: 0.5584905, b: 0.2529014, a: 1}
+  midGreen: {r: 0.21549955, g: 0.4113207, b: 0.10709862, a: 1}
+  deepGreen: {r: 0.09806535, g: 0.24150932, b: 0.06470629, a: 1}
+  soilBrown: {r: 0.31, g: 0.23, b: 0.21, a: 1}
+  brownAmount: 0.25
+  speckleColor: {r: 0.93, g: 0.95, b: 0.9, a: 1}
+  speckleAmount: 0.22
+  deadStrandAmount: 0.08
+  roughness: 0.85
+  tipLighten: 0.15
+  grassShadow: 0.8
+  ambientStrength: 0.6
+  rimColor: {r: 0.55, g: 0.75, b: 0.4, a: 1}
+  rimStrength: 0.12
+  spin: 1
+  spinAxis: {x: 0.15, y: 1, z: 0}
+  spinSpeed: 6
+  addCollider: 1
+--- !u!114 &1991072721061704299
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3187360528379899801}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 425811c440e5eb942b1853e2f9a6ec80, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GilchadaTangleGrass
+  bladeMaterial: {fileID: 2100000, guid: 4c1f9b7888f73c540b8d92c79c1dab7e, type: 2}
+  bladeCount: 20000
+  clumpRatio: 0.85
+  bladesPerClump: 14
+  clumpRadius: 0.025
+  lengthMin: 0.7
+  lengthMax: 1.3
+  wildRatio: 0.02
+  wildLength: 1.4
+  bladeWidth: 0.011
+  leanMin: 0.7
+  leanMax: 80
+  bend: 1
+  curl: 55
+  twist: 26
+  segments: 4
+  colorVariation: 0.22
+  dryRatio: 0.08
+  dryColor: {r: 0.3132075, g: 0.24498089, b: 0.16192237, a: 1}
+  paleTipRatio: 0.04
+  paleTipColor: {r: 0.9, g: 0.93, b: 0.86, a: 1}
+  bladeShadow: 0.65
+  tipLighten: 0.2
+  ambientStrength: 0.6
+  rootAvoid: 0.9
+  soilAvoid: 0.71
+  windStrength: 0.71
+  windSpeed: 1.2203629
+  seed: 21
