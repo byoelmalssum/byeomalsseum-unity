@@ -44,6 +44,7 @@ public class HandTracker : MonoBehaviour
 
     /// 지금 켜져 있는 손 인식 (씬이 바뀌어도 하나만 계속 살아 있음)
     public static HandTracker Instance { get; private set; }
+    string homeScene;
 
     // 씬마다 손 인식이 따로 있으면 웹캠을 두 번 열려다 실패해서 인식이 안 됨
     // → 처음 켜진 하나만 남기고 씬이 바뀌어도 계속 씀
@@ -51,11 +52,11 @@ public class HandTracker : MonoBehaviour
     {
         if (Instance != null && Instance != this)
         {
-            Instance.showPreview |= showPreview;
             Destroy(gameObject);
             return;
         }
         Instance = this;
+        homeScene = gameObject.scene.name;              // 미리보기는 처음 켜진 씬(별우주)에서만
         transform.SetParent(null);
         DontDestroyOnLoad(gameObject);
     }
@@ -137,6 +138,8 @@ public class HandTracker : MonoBehaviour
     void OnGUI()
     {
         if (!showPreview || !ready) return;
+        // 씬이 바뀌어도 손 인식은 계속 켜져 있지만, 왼쪽 위 카메라 화면은 처음 씬에서만 보여줌
+        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != homeScene) return;
         var r = new Rect(10, 10, 240, 240f * frame.height / frame.width);
         GUI.DrawTextureWithTexCoords(r, frame, new Rect(0, 1, 1, -1));   // 뒤집어 둔 걸 다시 바로 보이게
         if (lastHand == null) return;

@@ -4,6 +4,8 @@ using UnityEngine;
 using UnityEngine.Events;
 
 // 행성 밝히기 (행성우주 씬)
+// 글자별(별우주에서 쓰던 별 디자인)을 Word Star 칸에 넣으면:
+//   꺼진 글자별 → 별빛 5개가 흡수 → 글자별이 켜짐 → 밝은 행성으로 바뀜
 // 행성 모델에 붙이면 플레이할 때 상태에 따라:
 //   · 아직 못 되찾은 행성  → 빛을 잃은 흑백 행성
 //   · 방금 체험한 행성      → 모아 온 별빛들이 반짝 나타났다가 곡선을 그리며 슉슉 행성 속으로, 다 들어가면 불이 켜지며 번쩍 + 후광
@@ -17,6 +19,12 @@ public class PlanetLight : MonoBehaviour
     [Tooltip("행성우주 씬만 바로 플레이할 때, 이 행성을 '방금 되찾은 행성'으로 미리보기")]
     public bool previewAsLatest = false;
     [Tooltip("미리보기 때 날아올 별빛 개수")] public int previewLights = 5;
+
+    [Header("글자별 (별우주에서 쓰던 별 디자인)")]
+    [Tooltip("이 오브젝트의 자식으로 넣은 별 디자인. 비워 두면 행성만 흑백 → 색으로 바뀜")]
+    public Transform wordStar;
+    [Tooltip("글자별이 켜진 뒤 행성으로 바뀌는 시간 (초)")] public float morphSeconds = 1.8f;
+    [Tooltip("글자별이 켜진 뒤 행성으로 바뀌기 전까지 (초)")] public float starHold = 0.8f;
 
     [Header("빛을 잃은 모습")]
     [Tooltip("빛을 잃었을 때 밝기 (0 = 깜깜, 1 = 원래 밝기)")] [Range(0, 1)] public float dimness = .35f;
@@ -40,6 +48,10 @@ public class PlanetLight : MonoBehaviour
     public UnityEvent onLit;
 
     readonly List<MeshRenderer> rends = new List<MeshRenderer>();
+    float starLit, starVis, planetVis = 1f;      // 글자별 밝기 · 글자별 보임 · 행성 보임 (0~1)
+    Vector3 starBase; Vector3 starCenter;
+    readonly List<Transform> planetKids = new List<Transform>();
+    readonly List<Vector3> planetKidScales = new List<Vector3>();
     MaterialPropertyBlock mpb;
     float size = 1f, lit;          // lit: 0 = 흑백, 1 = 원래 색
     Vector3 center, baseScale;
@@ -77,6 +89,19 @@ public class PlanetLight : MonoBehaviour
 
         bool latest = WillRestore;
         bool restoredBefore = PlanetJourney.IsRestored(words) && !latest;
+
+        if (wordStar)
+        {
+            starBase = wordStar.localScale;
+            foreach (Transform c in transform) if (c != wordStar) { planetKids.Add(c); planetKidScales.Add(c.localScale); }
+            var srs = wordStar.GetComponentsInChildren<Renderer>();
+            if (srs.Length > 0) { Bounds sb = srs[0].bounds; foreach (var r in srs) sb.Encapsulate(r.bounds); starCenter = sb.center; }
+            else starCenter = wordStar.position;
+            // 아직 못 되찾은 단어 = 꺼진 글자별, 되찾은 단어 = 밝은 행성
+            starVis = restoredBefore ? 0f : 1f;
+            planetVis = restoredBefore ? 1f : 0f;
+            starLit = 0f;
+        }
 
         if (restoredBefore) { SetLit(1); StartCoroutine(Aura()); Done = true; return; }       // 이미 되찾은 행성
         SetLit(0);                                       // 빛을 잃은 흑백 행성
@@ -135,9 +160,19 @@ public class PlanetLight : MonoBehaviour
         }
         while (arrived < n) yield return null;
 
-        // 3) 다 들어가면 안쪽부터 불이 켜짐
+        // 3) 다 들어가면 불이 켜짐
         yield return new WaitForSeconds(.2f);
-        StartCoroutine(LitTo(1f, 1.1f));
+        if (wordStar)
+        {
+            // 글자별이 먼저 켜지고 → 잠깐 빛나다가 → 밝은 행성으로 바뀜
+            StartCoroutine(Ring(size * .3f, size * 1.4f, .9f, starlightColor * 2.5f));
+            for (float t = 0; t < 1f; t += Time.deltaTime) { starLit = Mathf.SmoothStep(0, 1, t); glow = flashColor * (1.2f * Mathf.Sin(t * Mathf.PI)); yield return null; }
+            starLit = 1f; glow = Color.clear;
+            yield return new WaitForSeconds(starHold);
+            yield return Morph();
+            SetLit(1f);
+        }
+        else StartCoroutine(LitTo(1f, 1.1f));
         StartCoroutine(Ring(size * .5f, size * 2.6f, 1.4f, flashColor * 3f));
         StartCoroutine(Ring(size * .5f, size * 1.8f, 1.0f, starlightColor * 2f));
         StartCoroutine(Punch(.12f, .6f));
@@ -147,11 +182,33 @@ public class PlanetLight : MonoBehaviour
         onLit?.Invoke();
     }
 
+    // 켜진 글자별이 빙글 돌며 작아지고, 그 자리에서 밝은 행성이 피어남
+    IEnumerator Morph()
+    {
+        lit = 1f;
+        Burst();
+        StartCoroutine(Ring(size * .4f, size * 2.2f, 1.2f, flashColor * 3f));
+        Quaternion r0 = wordStar.localRotation;
+        for (float t = 0; t < morphSeconds; t += Time.deltaTime)
+        {
+            float u = t / morphSeconds;
+            float s1 = Mathf.Clamp01(u / 0.55f), s2 = Mathf.Clamp01((u - 0.3f) / 0.7f);
+            starVis = 1f - Mathf.SmoothStep(0, 1, s1);
+            wordStar.localRotation = r0 * Quaternion.Euler(0, 540f * s1 * s1, 0);
+            float x = s2;
+            planetVis = x <= 0 ? 0 : 1f + 2.2f * Mathf.Pow(x - 1f, 3) + 1.2f * Mathf.Pow(x - 1f, 2);   // 퐁 피어남
+            glow = flashColor * (1.5f * Mathf.Sin(u * Mathf.PI));
+            yield return null;
+        }
+        starVis = 0f; planetVis = 1f; glow = Color.clear;
+        wordStar.localRotation = r0;
+    }
+
     IEnumerator Zip(Transform orb, float orbSize, float side, System.Action onArrive)
     {
         var cam = Camera.main ? Camera.main.transform : null;
         Vector3 from = orb.position;
-        Vector3 to = center;
+        Vector3 to = wordStar ? starCenter : center;
         Vector3 right = cam ? cam.right : Vector3.right;
         Vector3 mid = Vector3.Lerp(from, to, .45f) + right * side * size * 1.1f + Vector3.up * size * .5f;
         orb.GetComponent<TrailRenderer>().emitting = true;
@@ -472,13 +529,23 @@ public class PlanetLight : MonoBehaviour
     {
         if (mpb == null) return;
         RefreshRenderers();
-        float bright = Mathf.Lerp(dimness, 1f, lit);
+        // 글자별 · 행성 보임 (크기로)
+        if (wordStar)
+        {
+            wordStar.localScale = starBase * Mathf.Max(0f, starVis);
+            for (int i = 0; i < planetKids.Count; i++)
+                if (planetKids[i]) planetKids[i].localScale = planetKidScales[i] * Mathf.Max(0f, planetVis);
+        }
         Color pc = PlanetColor();
-        Color keep = pc * (litGlow * lit);                     // 켜진 뒤 계속 빛나는 빛
         foreach (var r in rends)
         {
             if (r == null) continue;
-            r.enabled = !Hidden;
+            bool isStar = wordStar && r.transform.IsChildOf(wordStar);
+            float lv = isStar ? starLit : lit;                          // 글자별과 행성은 따로 켜짐
+            float bright = Mathf.Lerp(dimness, 1f, lv);
+            Color keep = pc * (litGlow * lv);                           // 켜진 뒤 계속 빛나는 빛
+            bool show = !Hidden && (!wordStar || (isStar ? starVis > 0.01f : (r.transform != transform || planetVis > 0.01f)));
+            r.enabled = show;
             var mats = r.sharedMaterials;
 
             // ① 흑백 기능이 있는 셰이더 (팀원 행성: _LitAmount) → 렌더러 전체에 한 번
@@ -487,7 +554,7 @@ public class PlanetLight : MonoBehaviour
             if (custom)
             {
                 r.GetPropertyBlock(mpb);                              // 팀원 스크립트가 넣은 값은 그대로 두고
-                mpb.SetFloat(LitAmountID, lit);
+                mpb.SetFloat(LitAmountID, lv);
                 mpb.SetFloat(LitBrightID, bright);
                 mpb.SetColor(GlowColorID, glow * flashGlow + keep * .5f);
                 r.SetPropertyBlock(mpb);
@@ -495,7 +562,7 @@ public class PlanetLight : MonoBehaviour
             }
 
             // ② 일반 URP Lit 재질 (임시 공 등)
-            if (lit >= .999f && glow.maxColorComponent <= 0f && litGlow <= 0f) { r.SetPropertyBlock(null); continue; }
+            if (lv >= .999f && glow.maxColorComponent <= 0f && litGlow <= 0f) { r.SetPropertyBlock(null); continue; }
             for (int i = 0; i < mats.Length; i++)
             {
                 if (mats[i] == null) continue;
@@ -504,11 +571,11 @@ public class PlanetLight : MonoBehaviour
                 {
                     Color c = mats[i].GetColor("_BaseColor");
                     float g = c.r * .3f + c.g * .59f + c.b * .11f;   // 흑백
-                    Color m = Color.Lerp(new Color(g, g, g), c, lit) * bright;
+                    Color m = Color.Lerp(new Color(g, g, g), c, lv) * bright;
                     mpb.SetColor("_BaseColor", new Color(m.r, m.g, m.b, c.a));
                 }
                 if (mats[i].HasProperty("_EmissionColor"))
-                    mpb.SetColor("_EmissionColor", mats[i].GetColor("_EmissionColor") * lit + glow * flashGlow * 2f + keep);
+                    mpb.SetColor("_EmissionColor", mats[i].GetColor("_EmissionColor") * lv + glow * flashGlow * 2f + keep);
                 r.SetPropertyBlock(mpb, i);
             }
         }

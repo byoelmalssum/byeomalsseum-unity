@@ -151,6 +151,7 @@ Transform:
   m_LocalScale: {x: 2.5, y: 2.5, z: 2.5}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 154966343}
   - {fileID: 1243606215}
   m_Father: {fileID: 1438890749}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -171,6 +172,9 @@ MonoBehaviour:
   - "\uD558\uB291\uD558\uB291"
   previewAsLatest: 0
   previewLights: 5
+  wordStar: {fileID: 0}
+  morphSeconds: 1.8
+  starHold: 0.8
   dimness: 0.35
   startDelay: 1.5
   appearSeconds: 0.9
@@ -245,6 +249,80 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 61130058}
   m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &154966342
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 61130059}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 56c1090e6b146214bb5459e7748906b8, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.4
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 56c1090e6b146214bb5459e7748906b8, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.4
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 56c1090e6b146214bb5459e7748906b8, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.4
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 56c1090e6b146214bb5459e7748906b8, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 2.302792
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 56c1090e6b146214bb5459e7748906b8, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.6
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 56c1090e6b146214bb5459e7748906b8, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -2.29348
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 56c1090e6b146214bb5459e7748906b8, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 56c1090e6b146214bb5459e7748906b8, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 56c1090e6b146214bb5459e7748906b8, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 56c1090e6b146214bb5459e7748906b8, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 56c1090e6b146214bb5459e7748906b8, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 56c1090e6b146214bb5459e7748906b8, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 56c1090e6b146214bb5459e7748906b8, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 56c1090e6b146214bb5459e7748906b8, type: 3}
+      propertyPath: m_Name
+      value: test_pp
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 56c1090e6b146214bb5459e7748906b8, type: 3}
+--- !u!4 &154966343 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 56c1090e6b146214bb5459e7748906b8, type: 3}
+  m_PrefabInstance: {fileID: 154966342}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &265068998
 GameObject:
   m_ObjectHideFlags: 0
@@ -3086,6 +3164,9 @@ MonoBehaviour:
   - "\uC6B0\uBD81\uD558\uB2E4"
   previewAsLatest: 1
   previewLights: 5
+  wordStar: {fileID: 0}
+  morphSeconds: 1.8
+  starHold: 0.8
   dimness: 0.35
   startDelay: 1.5
   appearSeconds: 0.9
@@ -3212,6 +3293,9 @@ MonoBehaviour:
   - "\uB9F5\uC9DC\uB2E4"
   previewAsLatest: 0
   previewLights: 5
+  wordStar: {fileID: 0}
+  morphSeconds: 1.8
+  starHold: 0.8
   dimness: 0.35
   startDelay: 1.5
   appearSeconds: 0.9
@@ -3440,6 +3524,8 @@ MonoBehaviour:
   endLabel: "\uCCB4\uD5D8 \uB05D\uB0B4\uAE30"
   endMessage: "\uB418\uCC3E\uC544 \uC900 \uBE5B, \uACE0\uB9C8\uC6CC\uC694\n\uBCC4\uB9D0\uC500\uC774 \uC624\uB798 \uAE30\uC5B5\uD560\uAC8C\uC694"
   resetOnEnd: 1
+  endingScene: "\uC5D4\uB529"
+  endingDelay: 2.5
 --- !u!4 &1637475902
 Transform:
   m_ObjectHideFlags: 0
@@ -3507,6 +3593,9 @@ MonoBehaviour:
   - "\uACE0\uC0C5"
   previewAsLatest: 0
   previewLights: 5
+  wordStar: {fileID: 0}
+  morphSeconds: 1.8
+  starHold: 0.8
   dimness: 0.35
   startDelay: 1.5
   appearSeconds: 0.9
