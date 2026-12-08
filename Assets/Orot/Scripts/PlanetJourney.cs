@@ -57,7 +57,7 @@ public static class PlanetJourney
     {
         PendingWord = word; PendingLights = Mathf.Max(1, lights);
         // 영수증 씬이 행성우주를 바로 불러도 이 행성이 밝혀지도록 미리 기록
-        if (!string.IsNullOrEmpty(word)) { Restored.Add(word); Latest = word; }
+        if (!string.IsNullOrEmpty(word)) { Restored.Add(word); Latest = word; NewStar = word; }
         LatestLights = PendingLights;
     }
 
@@ -68,11 +68,19 @@ public static class PlanetJourney
     /// 단어·별빛·키워드를 한 번에 넘기며 행성우주로
     public static void FinishWord(string word, int lights = 5, string[] keywords = null)
     {
-        if (!string.IsNullOrEmpty(word)) { Restored.Add(word); Latest = word; }
+        if (!string.IsNullOrEmpty(word)) { Restored.Add(word); Latest = word; NewStar = word; }
         LatestLights = Mathf.Max(1, lights);
         LatestKeywords = keywords ?? new string[0];
         if (keywords != null) Debug.Log($"[별말씀] {word} 첫인상: {string.Join(", ", keywords)} / 별빛 {LatestLights}개");
         SceneManager.LoadScene(SceneName);
+    }
+
+    /// 별우주로 돌아갔을 때 '방금 켜지는' 연출을 할 별 (한 번 쓰면 지워짐)
+    public static string NewStar;
+    public static bool ConsumeNewStar(string word)
+    {
+        if (string.IsNullOrEmpty(NewStar) || NewStar != word) return false;
+        NewStar = null; return true;
     }
 
     public static bool IsRestored(IEnumerable<string> words)
@@ -92,5 +100,5 @@ public static class PlanetJourney
     public static void ClearLatest() => Latest = null;
 
     /// 전시 처음 상태로 (모든 행성 다시 깨진 상태)
-    public static void ResetAll() { Restored.Clear(); Latest = null; PendingWord = null; }
+    public static void ResetAll() { Restored.Clear(); Latest = null; PendingWord = null; NewStar = null; }
 }

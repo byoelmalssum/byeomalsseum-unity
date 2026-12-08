@@ -51,6 +51,13 @@ public class StarWord : MonoBehaviour
     [Tooltip("공간 씬으로 바뀐 뒤 해체가 시작되기까지")]
     public float holdAfterSwap = .25f;
 
+    [Header("켜짐 / 꺼짐")]
+    [Tooltip("뜻을 아직 못 찾은 별과 더미 별은 꺼진 채로 보임. 체험을 마친 별만 켜짐")]
+    public bool dimUntilFound = true;
+    [Tooltip("꺼진 별 밝기 (0 = 새까맣게)")] [Range(0f, 1f)] public float offBrightness = .28f;
+    [Tooltip("꺼진 별 색 남기기 (0 = 완전 흑백)")] [Range(0f, 1f)] public float offColor = .12f;
+    [Tooltip("방금 뜻을 찾고 돌아왔을 때 별이 켜지는 시간 (초)")] public float lightUpSeconds = 1.6f;
+
     public Camera cam;
 
     Transform glyphRoot;
@@ -90,6 +97,75 @@ public class StarWord : MonoBehaviour
             float k = starWidth / Mathf.Max(bounds.width, .01f);
             box.size = new Vector3(starWidth / Mathf.Max(ls.x, 1e-4f), bounds.height * k / Mathf.Max(ls.y, 1e-4f), .3f);
         }
+
+        SetupLight();
+    }
+
+    // ───────── 켜짐 / 꺼짐
+    // 더미 별은 항상 꺼짐, 진짜 별은 그 단어 체험을 마쳤을 때만 켜짐 (체험 끝내기 전까지 유지)
+    Renderer[] lightRends;
+    float lightNow = 1f;
+    MaterialPropertyBlock mpb;
+    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    static readonly int ColorId = Shader.PropertyToID("_Color");
+    static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+
+    public bool Found => !locked && PlanetJourney.Restored.Contains(word);
+
+    void SetupLight()
+    {
+        if (!dimUntilFound) return;
+        Transform root = customLook ? customLook : glyphRoot;
+        if (!root) return;
+        lightRends = root.GetComponentsInChildren<Renderer>(true);
+        mpb = new MaterialPropertyBlock();
+
+        if (!Found) { ApplyLight(0f); return; }
+        if (PlanetJourney.ConsumeNewStar(word)) StartCoroutine(LightUp());   // 방금 찾은 별은 스르륵 켜짐
+        else ApplyLight(1f);
+    }
+
+    IEnumerator LightUp()
+    {
+        ApplyLight(0f);
+        yield return new WaitForSeconds(.6f);
+        for (float t = 0; t < lightUpSeconds; t += Time.deltaTime)
+        {
+            float u = t / lightUpSeconds;
+            ApplyLight(u * u * (3 - 2 * u));
+            yield return null;
+        }
+        ApplyLight(1f);
+    }
+
+    void ApplyLight(float lv)
+    {
+        lightNow = lv;
+        if (lightRends == null) return;
+        foreach (var r in lightRends)
+        {
+            if (!r) continue;
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                var m = mats[i];
+                if (!m) continue;
+                if (lv >= .999f) { mpb.Clear(); r.SetPropertyBlock(mpb, i); continue; }   // 켜진 별은 원래 재질 그대로
+                mpb.Clear();
+                if (m.HasProperty(BaseColorId)) mpb.SetColor(BaseColorId, Dim(m.GetColor(BaseColorId), lv));
+                if (m.HasProperty(ColorId)) mpb.SetColor(ColorId, Dim(m.GetColor(ColorId), lv));
+                if (m.HasProperty(EmissionId)) mpb.SetColor(EmissionId, m.GetColor(EmissionId) * lv);
+                r.SetPropertyBlock(mpb, i);
+            }
+        }
+    }
+
+    Color Dim(Color c, float lv)
+    {
+        float g = c.r * .3f + c.g * .59f + c.b * .11f;
+        Color grey = new Color(g, g, g, c.a);
+        Color off = Color.Lerp(grey, c, offColor) * offBrightness; off.a = c.a;
+        return Color.Lerp(off, c, lv);
     }
 
     void BuildGlyph()
@@ -169,7 +245,8 @@ public class StarWord : MonoBehaviour
         var op = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Additive);
         op.allowSceneActivation = false;
 
-        // ② 글자를 별에서 떼어 냄
+        // ② 글자를 별에서 떼어 냄 (공간 씬 글자와 똑같이 보이게 원래 색으로)
+        if (!customLook && lightNow < 1f) { StopAllCoroutines(); ApplyLight(1f); }
         glyphRoot.SetParent(null, true);
         SceneManager.MoveGameObjectToScene(glyphRoot.gameObject, starScene);
 
