@@ -29,5 +29,8 @@ EditorBuildSettings:
   - enabled: 1
     path: "Assets/Orot/\uD589\uC131\uC6B0\uC8FC.unity"
     guid: 88ac98167d29f8144885f24198bc4368
+  - enabled: 1
+    path: "Assets/Ending/\uC5D4\uB529.unity"
+    guid: 6ce3e103130561c2a124da04e1b5999e
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
