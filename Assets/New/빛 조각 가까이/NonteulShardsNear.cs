@@ -4,8 +4,8 @@
 //  팀원이 만든 빛 조각 패키지(NonteulShards / NonteulShardsBase)는 하나도 고치지 않아요.
 //  그 패키지의 "직접 놓은 자리" 기능을 써서, 조각 자리만 가까운 곳으로 정해 줘요.
 //
-//   - 조각 4개: ㄹ 길 → 가운데 꽃길 → 계단으로 이어지는 "걸어가는 길" 위에,
-//     시작 지점에서 가까운 순서대로 일정한 간격으로 놓아요. (길을 따라 걷기만 해도 모여요)
+//   - 조각 4개: 앞의 몇 개는 ㄹ 길 위에 (시작하자마자 보여서 자연스럽게 ㄹ 길을 걸어요),
+//     나머지는 마을 길 곳곳(동쪽·서쪽)에 퍼뜨려요. ("퍼뜨리기"를 끄면 4개 모두 길 위)
 //   - 마지막 조각: 계단을 내려와 바로 만나는 마을 길 위에 놓아요.
 //     꼬불꼬불 논두렁 길 도전은 빼고, 가까이 가면 바로 얻어요 (NonteulShardsEasy).
 //   - 「공간」에 이 컴포넌트를 붙이고 버튼만 누르면 돼요.
@@ -20,7 +20,11 @@ using UnityEditor.SceneManagement;
 
 public class NonteulShardsNear : MonoBehaviour
 {
-    [Header("조각 4개 (걸어가는 길 위)")]
+    [Header("조각 4개")]
+    [Tooltip("켜면 앞의 몇 개만 ㄹ 길에, 나머지는 마을 곳곳에 퍼뜨려요 (ㄹ 길 고정을 껐을 때)")] public bool scatter = true;
+    [Tooltip("ㄹ 길 위에 놓을 조각 수 (나머지는 마을에)")] [Range(0, 4)] public int routeShards = 2;
+    [Tooltip("마을에 퍼뜨릴 방향 (도, 0 = 동쪽, 90 = 북쪽, 180 = 서쪽, 270 = 남쪽) — 마을 길 위에 놓여요")]
+    public float[] villageAngles = { 180f, 0f };
     [Tooltip("시작 지점에서 첫 조각까지 (m, 길을 따라)")] public float firstAt = 7f;
     [Tooltip("조각 사이 간격 (m, 길을 따라)")] public float spacing = 9f;
     [Tooltip("조각을 길 가운데에서 양옆으로 살짝 엇갈리게 (m)")] [Range(0f, 1.2f)] public float zigzag = 0.6f;
@@ -95,8 +99,21 @@ public class NonteulShardsNear : MonoBehaviour
         rootT.SetParent(comp.transform, false);
 
         string log = "";
+        int onRoute = scatter ? Mathf.Clamp(routeShards, 0, 4) : 4;
+        var roadAll = RoadLoop();
         for (int k = 0; k < 4; k++)
         {
+            if (k >= onRoute)
+            {
+                // 마을 길 위 (정한 방향 쪽)
+                float ang = villageAngles != null && villageAngles.Length > 0 ? villageAngles[(k - onRoute) % villageAngles.Length] : 180f;
+                int ri = Mathf.RoundToInt(Mathf.Repeat(ang, 360f) / 360f * (roadAll.Count - 1));
+                var rp = roadAll[ri];
+                var wv = vt.TransformPoint(new Vector3(rp.x, shardHeight, rp.y));
+                var cv = new GameObject("조각 " + (k + 1) + " (마을)").transform; cv.SetParent(rootT, false); cv.position = wv;
+                log += " 마을" + Mathf.RoundToInt(ang) + "°";
+                continue;
+            }
             float s = Mathf.Min(firstAt + spacing * k, total - 2f);
             Vector3 p = AtDistance(route, cum, s, out Vector3 tan);
             var side = new Vector3(tan.z, 0, -tan.x) * ((k % 2 == 0 ? 1f : -1f) * zigzag);
@@ -117,7 +134,7 @@ public class NonteulShardsNear : MonoBehaviour
 
         Selection.activeObject = rootT.gameObject;
         MarkDirty(this); EditorSceneManager.MarkSceneDirty(gameObject.scene);
-        Debug.Log("[가까운 빛 조각] 조각 4개를 걷는 길 위(시작에서" + log + ")에 놓고, 마지막 조각은 계단 아래 마을 길에 놓았어요 (논두렁 길 도전 없이 바로 얻어요). Ctrl+S로 저장하세요.");
+        Debug.Log("[가까운 빛 조각] 조각 4개를 놓았어요 (" + log + " ), 마지막 조각은 계단 아래 마을 길에 놓았어요 (논두렁 길 도전 없이 바로 얻어요). Ctrl+S로 저장하세요.");
     }
 
     public void Remove()
