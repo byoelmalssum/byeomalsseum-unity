@@ -92,7 +92,8 @@ public class PeureuShards : PeureuShardsBase
     }
 
     protected override string IntroMessage { get { return "바람 부는 언덕 곳곳에 빛 조각이 날리고 있어요"; } }
-    protected override string FinalMessage { get { return "마지막 꽃잎이 바람을 타고 높이 떠올랐어요\n가까이 가 보세요"; } }
+    // 가운데 흰 글씨 대신 아래 안내 창에서 모두 보여 줌
+    protected override string FinalMessage { get { return ""; } }
     protected override float ChimeBase { get { return 1046.5f; } }
 
     // ───────────────────────────── 마지막 조각 상태
@@ -169,7 +170,7 @@ public class PeureuShards : PeureuShardsBase
     void Say(string s, float sec, float gap)
     {
         if (Time.time < msgAt) return;
-        ShowMessage(s, sec);
+        tipText = s.Replace("\n", " "); tipUntil = Time.time + sec; // 가운데 흰 글씨 대신 안내 창 안에 짧게
         msgAt = Time.time + gap;
     }
 
@@ -196,8 +197,6 @@ public class PeureuShards : PeureuShardsBase
                 if (Flat(sh.position - cam.position).magnitude < callRadius)
                 {
                     step = Step.부르기; anchor = cam.position; msgAt = 0f;
-                    Say(hand ? "손바닥으로 살살~ 부채질해서\n꽃잎을 불러 보세요 (너무 세면 날아가요!)"
-                             : "F를 톡톡 살살 눌러 바람을 보내요\n(너무 빨리 누르면 날아가요!)", 5f, 5.5f);
                 }
                 break;
             }
@@ -240,7 +239,7 @@ public class PeureuShards : PeureuShardsBase
                 {
                     step = Step.받기; land = 0f; msgAt = 0f;
                     Play(collectClip, 0.4f, 1.5f);
-                    Say(hand ? "꽃잎이 내려와요!\n손바닥을 펴고 가만히 받쳐 주세요" : "꽃잎이 내려와요!\nG를 꾹 누르고 있으면 손바닥으로 받아요", 4f, 4.5f);
+                    Say("꽃잎이 내려와요!", 2f, 2f);
                 }
                 break;
             }
@@ -274,7 +273,7 @@ public class PeureuShards : PeureuShardsBase
                 {
                     step = Step.떨림; lostAt = -1f; msgAt = 0f;
                     Play(flutter, 0.9f, 1.4f);
-                    Say(hand ? "손 위에서 퍼르르 떨고 있어요…\n살며시 주먹을 쥐어 잡아요!" : "손 위에서 퍼르르 떨고 있어요…\nSpace로 살며시 잡아요!", 4f, 4.5f);
+                    Say("손 위에 내려앉았어요!", 2f, 2f);
                 }
                 break;
             }
@@ -439,7 +438,8 @@ public class PeureuShards : PeureuShardsBase
 
     // ───────────────────────────── 아래쪽: 지금 할 동작 안내 (단계 · 동작 설명 · 진행 막대)
     GameObject guide;
-    Text guideTitle, guideBody, guideBarLabel;
+    Text guideTitle, guideBody, guideBarLabel, guideTip;
+    string tipText = ""; float tipUntil;
     RectTransform guideBar, guideFill;
 
     void MakeGuide()
@@ -453,7 +453,7 @@ public class PeureuShards : PeureuShardsBase
 
         var panel = NewImage("판", guide.transform, new Color(0.04f, 0.03f, 0.09f, 0.72f)).rectTransform;
         panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0.5f, 0f); // 화면 아래 가운데 (꽃잎·손이 보이는 가운데를 가리지 않게)
-        panel.anchoredPosition = new Vector2(-120, 28); panel.sizeDelta = new Vector2(1000, 196);
+        panel.anchoredPosition = new Vector2(-120, 28); panel.sizeDelta = new Vector2(1000, 226);
         var stripe = NewImage("띠", panel, new Color(1f, 0.72f, 0.86f, 0.95f)).rectTransform;
         stripe.anchorMin = new Vector2(0f, 1f); stripe.anchorMax = new Vector2(1f, 1f); stripe.pivot = new Vector2(0.5f, 1f);
         stripe.sizeDelta = new Vector2(0, 5); stripe.anchoredPosition = Vector2.zero;
@@ -461,6 +461,9 @@ public class PeureuShards : PeureuShardsBase
         guideTitle = GuideText(panel, font, 34, new Vector2(0, -18), new Vector2(940, 46), new Color(1f, 0.86f, 0.93f));
         guideBody = GuideText(panel, font, 25, new Vector2(0, -66), new Vector2(940, 80), Color.white);
         guideBody.lineSpacing = 1.1f;
+        // 짧은 알림 (너무 세요! / 가만히! 등) — 분홍 글씨
+        guideTip = GuideText(panel, font, 24, new Vector2(0, -146), new Vector2(940, 32), new Color(1f, 0.62f, 0.72f));
+        guideTip.gameObject.SetActive(false);
 
         guideBar = NewImage("진행 막대", panel, new Color(1f, 1f, 1f, 0.15f)).rectTransform;
         guideBar.anchorMin = guideBar.anchorMax = new Vector2(0.5f, 0f); guideBar.pivot = new Vector2(0.5f, 0f);
@@ -468,7 +471,7 @@ public class PeureuShards : PeureuShardsBase
         guideFill = NewImage("채움", guideBar, new Color(1f, 0.72f, 0.86f, 1f)).rectTransform;
         guideFill.anchorMin = Vector2.zero; guideFill.anchorMax = new Vector2(0f, 1f); guideFill.pivot = new Vector2(0f, 0.5f);
         guideFill.offsetMin = guideFill.offsetMax = Vector2.zero;
-        guideBarLabel = GuideText(panel, font, 21, new Vector2(-330, -158), new Vector2(240, 30), new Color(1f, 1f, 1f, 0.8f));
+        guideBarLabel = GuideText(panel, font, 21, new Vector2(-330, -183), new Vector2(240, 30), new Color(1f, 1f, 1f, 0.8f));
         guideBarLabel.alignment = TextAnchor.MiddleRight;
         UpdateGuide();
     }
@@ -492,8 +495,8 @@ public class PeureuShards : PeureuShardsBase
         switch (step)
         {
             case Step.기다림:
-                title = "마지막 꽃잎 찾기";
-                body = "W·A·S·D로 걸어서 높이 떠 있는 분홍 꽃잎 가까이 가세요\n(Shift를 누르고 있으면 빨리 걸어요)";
+                title = "마지막 꽃잎이 바람을 타고 높이 떠올랐어요";
+                body = "가까이 가 보세요";
                 break;
             case Step.부르기:
                 title = "① 살살 부채질해서 꽃잎 부르기";
@@ -516,6 +519,9 @@ public class PeureuShards : PeureuShardsBase
                 guide.SetActive(false); return;
         }
         guideTitle.text = title; guideBody.text = body;
+        bool tip = Time.time < tipUntil && !string.IsNullOrEmpty(tipText);
+        guideTip.gameObject.SetActive(tip);
+        if (tip) guideTip.text = tipText;
         bool showBar = prog >= 0f;
         guideBar.gameObject.SetActive(showBar); guideBarLabel.gameObject.SetActive(showBar);
         if (showBar) { guideFill.anchorMax = new Vector2(Mathf.Clamp01(prog), 1f); guideBarLabel.text = bar; }
