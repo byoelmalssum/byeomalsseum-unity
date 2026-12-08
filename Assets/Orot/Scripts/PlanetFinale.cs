@@ -32,6 +32,10 @@ public class PlanetFinale : MonoBehaviour
     [TextArea] public string endMessage = "되찾아 준 빛, 고마워요\n별말씀이 오래 기억할게요";
     [Tooltip("체험 끝내기를 누르면 켜진 행성들을 다 지우고 처음 상태로 (다음 관람객용)")] public bool resetOnEnd = true;
 
+    [Header("엔딩")]
+    [Tooltip("행성이 모두 켜지면 이 씬으로 (비우면 엔딩 없이 평소처럼 고르기)")] public string endingScene = "엔딩";
+    [Tooltip("모두 켜진 모습을 보여 주고 엔딩으로 넘어가기까지 (초)")] public float endingDelay = 2.5f;
+
     Camera cam;
     Vector3 farPos; Quaternion farRot;
     PlanetLight hero;
@@ -107,8 +111,30 @@ public class PlanetFinale : MonoBehaviour
             PlanetJourney.ClearLatest();                        // 다음에 다시 와도 이 행성은 처음부터 켜져 있음
         }
 
+        // 마지막 행성까지 다 켜졌으면 → 엔딩 씬으로
+        if (hero != null && !string.IsNullOrEmpty(endingScene) && AllLit())
+        {
+            if (Application.CanStreamedLevelBeLoaded(endingScene))
+            {
+                yield return new WaitForSeconds(endingDelay);
+                fade.gameObject.SetActive(true);
+                for (float t = 0; t < 1.5f; t += Time.deltaTime) { fade.color = new Color(0, 0, 0, t / 1.5f); yield return null; }
+                SceneManager.LoadScene(endingScene);
+                yield break;
+            }
+            Debug.LogError($"'{endingScene}' 씬을 찾을 수 없어요. Build Profiles의 Scene List에 엔딩 씬을 넣어 주세요.");
+        }
+
         yield return new WaitForSeconds(choiceDelay);
         yield return FadeGroup(choiceGroup, 0, 1, .6f);
+    }
+
+    bool AllLit()
+    {
+        var all = FindObjectsByType<PlanetLight>(FindObjectsSortMode.None);
+        if (all.Length == 0) return false;
+        foreach (var p in all) if (!PlanetJourney.IsRestored(p.words)) return false;
+        return true;
     }
 
     // ───────────────────────────── 행성 숨기기 · 나타나기
