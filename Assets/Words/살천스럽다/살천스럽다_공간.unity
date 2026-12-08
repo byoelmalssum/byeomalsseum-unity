@@ -1165,31 +1165,38 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SalcheonShards
   word: "\uC0B4\uCC9C\uC2A4\uB7FD\uB2E4"
   meaning: "\uC300\uC300\uD558\uACE0 \uB9E4\uC12D\uB2E4"
+  shardCount: 5
   shardColor: {r: 0.55, g: 0.85, b: 1, a: 1}
   shardGlow: 4
   collectRadius: 3.5
   shardHeight: 2.2
-  minFromStart: 12
-  seed: 11
-  randomEachPlay: 0
   beams: 1
   showMarker: 1
-  grayDarkness: 0.45
+  autoArea: 0
+  seed: 11
+  randomEachPlay: 0
+  minGap: 14
+  nearLetters: 28
+  cameraCollision: 1
+  bodyRadius: 0.45
+  finaleSeconds: 7
+  showMeaning: 0
+  lockEndUntilComplete: 1
+  collectClip: {fileID: 0}
+  finaleClip: {fileID: 0}
+  volume: 0.7
+  ws: {fileID: 1238794924}
   stormRadius: 16
   pushBase: 1.6
   gustExtra: 3.4
   gustEvery: {x: 3.5, y: 6}
   gustSeconds: 1.4
-  lastSpot: {fileID: 0}
-  finaleSeconds: 7
-  lockEndUntilComplete: 1
-  collectClip: {fileID: 0}
-  lightClip: {fileID: 0}
-  shatterClip: {fileID: 0}
-  windClip: {fileID: 0}
-  finaleClip: {fileID: 0}
-  volume: 0.7
-  ws: {fileID: 1238794924}
+  usePose: 1
+  showCamera: 0
+  strokeDistance: 4.5
+  pushScale: 0.35
+  guardBlock: 0.85
+  poseOnlyInStorm: 1
 --- !u!1 &22117328
 GameObject:
   m_ObjectHideFlags: 0
