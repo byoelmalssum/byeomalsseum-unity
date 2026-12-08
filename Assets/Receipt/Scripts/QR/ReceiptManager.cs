@@ -46,16 +46,16 @@ public class ReceiptManager : MonoBehaviour
     [Tooltip("느낌 단어 → 행성 색. FirstImpressionUI가 있으면 시작할 때 칩 색으로 자동 덮어씀")]
     public List<FeelingColor> feelingColors = new List<FeelingColor>
     {
-        new FeelingColor { feeling = "설렘",     hue = 342 },
-        new FeelingColor { feeling = "따뜻함",   hue = 29 },
-        new FeelingColor { feeling = "포근함",   hue = 40 },
-        new FeelingColor { feeling = "생동감",   hue = 99 },
-        new FeelingColor { feeling = "신비로움", hue = 271 },
-        new FeelingColor { feeling = "고요함",   hue = 224 },
-        new FeelingColor { feeling = "그리움",   hue = 214 },
-        new FeelingColor { feeling = "아련함",   hue = 317 },
-        new FeelingColor { feeling = "쓸쓸함",   hue = 251 },
-        new FeelingColor { feeling = "낯섦",     hue = 169 },
+        new FeelingColor { feeling = "설렘",     hue = 340 },
+        new FeelingColor { feeling = "가벼움",   hue = 201 },
+        new FeelingColor { feeling = "서늘함",   hue = 217 },
+        new FeelingColor { feeling = "쓸쓸함",   hue = 250 },
+        new FeelingColor { feeling = "풍성함",   hue = 36 },
+        new FeelingColor { feeling = "날카로움", hue = 186 },
+        new FeelingColor { feeling = "정겨움",   hue = 19 },
+        new FeelingColor { feeling = "생동감",   hue = 102 },
+        new FeelingColor { feeling = "아늑함",   hue = 39 },
+        new FeelingColor { feeling = "고요함",   hue = 231 },
     };
 
     public UnityEvent<string> onReceiptReady = new UnityEvent<string>();  // QR 주소
@@ -116,11 +116,15 @@ public class ReceiptManager : MonoBehaviour
         }
 
         // 2) 단어별 첫인상 목록에 추가 (영수증 페이지에 실시간으로 뜸)
-        var imp = new ImpressionData { impression = impression, feelings = feelings, createdAt = data.createdAt };
-        yield return firebase.Put($"impressions/{word}/{data.id}", JsonUtility.ToJson(imp));
+        //    한마디를 '그냥 넘어갈래'로 건너뛰었으면 빈 줄이 뜨지 않게 목록에는 안 넣음 (느낌은 통계로 들어감)
+        if (!string.IsNullOrWhiteSpace(impression))
+        {
+            var imp = new ImpressionData { impression = impression, feelings = feelings, createdAt = data.createdAt };
+            yield return firebase.Put($"impressions/{word}/{data.id}", JsonUtility.ToJson(imp));
+        }
 
         // 3) QR 표시
-        string url = $"{hostingUrl.TrimEnd('/')}/?id={data.id}";
+        string url = $"{hostingUrl.Trim().TrimEnd('/')}/?id={data.id}"; // 앞뒤 공백 제거 (QR이 안 읽히는 원인)
         qr.Show(url);
         Debug.Log($"[별말씀] 영수증 저장 완료 → {url}");
         onReceiptReady?.Invoke(url);
