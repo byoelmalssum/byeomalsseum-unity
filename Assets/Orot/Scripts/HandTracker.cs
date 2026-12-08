@@ -42,28 +42,16 @@ public class HandTracker : MonoBehaviour
     bool ready;
     Vector3[] lastHand;
 
-    /// 지금 켜져 있는 손 인식 (씬이 바뀌어도 하나만 계속 살아 있음)
+    /// 지금 켜져 있는 손 인식 (씬마다 따로. 씬이 바뀌면 같이 꺼져서 웹캠을 놓아 줌
+    ///  → 단어 공간마다 있는 팀원 손 인식(오른쪽 아래 캠)이 웹캠을 쓸 수 있게)
     public static HandTracker Instance { get; private set; }
-    string homeScene;
+    /// 웹캠 화면 (다른 스크립트에서 오른쪽 아래 캠 화면으로 보여 줄 때)
+    public static WebCamTexture CameraTexture => Instance ? Instance.webcam : null;
 
-    // 씬마다 손 인식이 따로 있으면 웹캠을 두 번 열려다 실패해서 인식이 안 됨
-    // → 처음 켜진 하나만 남기고 씬이 바뀌어도 계속 씀
-    void Awake()
-    {
-        if (Instance != null && Instance != this)
-        {
-            Destroy(gameObject);
-            return;
-        }
-        Instance = this;
-        homeScene = gameObject.scene.name;              // 미리보기는 처음 켜진 씬(별우주)에서만
-        transform.SetParent(null);
-        DontDestroyOnLoad(gameObject);
-    }
+    void Awake() { Instance = this; }
 
     IEnumerator Start()
     {
-        if (Instance != this) yield break;
         string path = Path.Combine(Application.streamingAssetsPath, modelFile);
         if (!File.Exists(path))
         {
@@ -138,8 +126,6 @@ public class HandTracker : MonoBehaviour
     void OnGUI()
     {
         if (!showPreview || !ready) return;
-        // 씬이 바뀌어도 손 인식은 계속 켜져 있지만, 왼쪽 위 카메라 화면은 처음 씬에서만 보여줌
-        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != homeScene) return;
         var r = new Rect(10, 10, 240, 240f * frame.height / frame.width);
         GUI.DrawTextureWithTexCoords(r, frame, new Rect(0, 1, 1, -1));   // 뒤집어 둔 걸 다시 바로 보이게
         if (lastHand == null) return;
@@ -149,8 +135,7 @@ public class HandTracker : MonoBehaviour
 
     void OnDestroy()
     {
-        if (Instance != this) return;
-        Instance = null;
+        if (Instance == this) Instance = null;
         if (webcam != null) webcam.Stop();
         landmarker?.Close();
         if (frame) Destroy(frame);

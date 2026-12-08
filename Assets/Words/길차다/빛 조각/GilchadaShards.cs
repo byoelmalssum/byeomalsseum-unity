@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 // [길차다] 빛 조각 — 반딧불 씨앗
 //  · 조각 4개: 숲길을 따라 가는 길목에 놓임
@@ -160,11 +161,7 @@ public class GilchadaShards : GilchadaShardsBase
             }
             atmoRef = FindAnyObjectByType<ForestAtmosphere>();
         }
-        if (autoHandTracker && !FindAnyObjectByType<HandTracker>())
-        {
-            var h = new GameObject("[실행 중] 손 인식").AddComponent<HandTracker>();
-            h.showPreview = showHandPreview;
-        }
+
     }
 
     void FindTree()
@@ -678,6 +675,8 @@ public class GilchadaShards : GilchadaShardsBase
             yield return null;
         }
         MakeLife();
+        EnsureHandTracker();
+        ShowCamView(true);
         float ang = angle0, idle = 0f, ringCool = 0f, soundCool = 0f, vel = 0f;
 
         // ── ① 뿌리: 손바닥을 앞으로 내밀고 있기
@@ -767,6 +766,7 @@ public class GilchadaShards : GilchadaShardsBase
             yield return null;
         }
 
+        ShowCamView(false);
         // 다 자람: 빛 고리 크게, 잎빛이 흩날림
         StartCoroutine(GroundRing(2.2f));
         Burst(treeBase + Vector3.up * hFinal * 0.75f, hFinal * 0.25f, 220);
@@ -828,6 +828,7 @@ public class GilchadaShards : GilchadaShardsBase
         // 입구 연출 대신: 공터에 들어서면 하늘이 열리기 시작
         if (!skyOpened && c && tree && atmoRef && Flat(c.position - treeBase).magnitude < startRadius + 4f) { atmoRef.Reveal(); skyOpened = true; }
         if (camDrive && c) c.SetPositionAndRotation(camPos, camRot);
+        UpdateCamView();
     }
 
     // 카메라를 목표 자리로 부드럽게 (멀미 나지 않게 느리게 따라감)
@@ -1023,6 +1024,58 @@ public class GilchadaShards : GilchadaShardsBase
             if (near || (b.IntersectRay(ray, out hit) && hit < len - treeRadius * 0.5f))
                 HideWhole(r);
         }
+    }
+
+    // 손 인식은 세계수 깨우기가 시작될 때 이 씬에서 켬
+    // (씬이 시작될 때 켜면, 넘어오는 중인 별우주 손 인식과 웹캠이 겹쳐서 인식이 안 될 수 있음)
+    void EnsureHandTracker()
+    {
+        if (!autoHandTracker || HandTracker.Instance) return;
+        var go = new GameObject("[실행 중] 손 인식");
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go, gameObject.scene);
+        go.AddComponent<HandTracker>().showPreview = showHandPreview;
+    }
+
+    // 오른쪽 아래 웹캠 화면 (다른 단어 공간과 같은 자리)
+    GameObject camView; RawImage camImg; Text camText;
+    void ShowCamView(bool on)
+    {
+        if (!on) { if (camView) camView.SetActive(false); return; }
+        if (!camView)
+        {
+            camView = new GameObject("오른쪽 아래 웹캠", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            camView.transform.SetParent(transform, false);
+            var cv = camView.GetComponent<Canvas>(); cv.renderMode = RenderMode.ScreenSpaceOverlay; cv.sortingOrder = 95;
+            var sc = camView.GetComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1920, 1080); sc.matchWidthOrHeight = 0.5f;
+            var frame = new GameObject("테두리", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
+            frame.SetParent(camView.transform, false);
+            frame.anchorMin = frame.anchorMax = frame.pivot = new Vector2(1, 0);
+            frame.anchoredPosition = new Vector2(-28, 70); frame.sizeDelta = new Vector2(336, 252);
+            frame.GetComponent<Image>().color = new Color(0.02f, 0.05f, 0.04f, 0.6f);
+            camImg = new GameObject("웹캠", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            var ir = camImg.rectTransform; ir.SetParent(frame, false);
+            ir.anchorMin = Vector2.zero; ir.anchorMax = Vector2.one; ir.offsetMin = new Vector2(4, 4); ir.offsetMax = new Vector2(-4, -4);
+            camImg.uvRect = new UnityEngine.Rect(1, 0, -1, 1);                     // 거울처럼 좌우 뒤집기
+            camImg.raycastTarget = false;
+            camText = new GameObject("상태", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+            var tr = camText.rectTransform; tr.SetParent(camView.transform, false);
+            tr.anchorMin = tr.anchorMax = tr.pivot = new Vector2(1, 0);
+            tr.anchoredPosition = new Vector2(-28, 30); tr.sizeDelta = new Vector2(336, 36);
+            camText.font = Font.CreateDynamicFontFromOSFont("Malgun Gothic", 22); camText.fontSize = 22;
+            camText.alignment = TextAnchor.MiddleCenter; camText.color = new Color(0.85f, 1f, 0.92f); camText.raycastTarget = false;
+        }
+        camView.SetActive(true);
+    }
+
+    void UpdateCamView()
+    {
+        if (!camView || !camView.activeSelf) return;
+        var tex = HandTracker.CameraTexture;
+        camImg.texture = tex;
+        camImg.color = tex ? Color.white : new Color(1, 1, 1, 0.1f);
+        if (!tex) camText.text = "손 인식 준비 중… (스페이스바로도 돼요)";
+        else if (SeenHand() == null) camText.text = "손을 웹캠에 보여 주세요";
+        else camText.text = leafG > 0f || trunkG >= 0.995f ? "살랑살랑~ 좋아요" : rootG < 0.995f ? (HandPushed() ? "그대로! 빛이 차올라요" : "손바닥을 앞으로 내밀어요") : "천천히 위로~";
     }
 
     static Vector3[] SeenHand()
