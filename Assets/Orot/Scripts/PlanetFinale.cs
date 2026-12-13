@@ -26,6 +26,7 @@ public class PlanetFinale : MonoBehaviour
     [Header("고르기")]
     [Tooltip("다 보이고 나서 고르기 버튼이 뜨기까지 (초)")] public float choiceDelay = 1.2f;
     public string backScene = "별우주";
+    [Tooltip("체험 끝내기를 누르면 갈 씬 (시작하기 화면)")] public string endScene = "오프닝";
     [TextArea] public string question = "다른 별의 말도 만나러 갈까요?";
     public string backLabel = "다른 별 체험하기";
     public string endLabel = "체험 끝내기";
@@ -183,8 +184,9 @@ public class PlanetFinale : MonoBehaviour
         for (float t = 0; t < 1.2f; t += Time.deltaTime) { fade.color = new Color(0, 0, 0, t / 1.2f); yield return null; }
         if (end && resetOnEnd) PlanetJourney.ResetAll();
         else PlanetJourney.ClearLatest();
-        if (Application.CanStreamedLevelBeLoaded(backScene)) SceneManager.LoadScene(backScene);
-        else Debug.LogError($"'{backScene}' 씬을 찾을 수 없어요. Build Profiles의 Scene List를 확인하세요.");
+        string target = end ? endScene : backScene;
+        if (Application.CanStreamedLevelBeLoaded(target)) SceneManager.LoadScene(target);
+        else Debug.LogError($"'{target}' 씬을 찾을 수 없어요. Build Profiles의 Scene List를 확인하세요.");
     }
 
     IEnumerator FadeGroup(CanvasGroup g, float a, float b, float sec)
