@@ -359370,7 +359370,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0b5130a2c2b25d043ae3db0432c4b43e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GilchadaWalk
-  eyeHeight: 1.7
+  eyeHeight: 2.2
   walkSpeed: 7
   groundFollow: 10
   pathHalfWidth: 3
