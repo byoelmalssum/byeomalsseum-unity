@@ -57,6 +57,7 @@ public class NonteulWalkAssist : MonoBehaviour
     [Header("정자 안내 문구")]
     [Tooltip("정자에 가까워지면 화면에 안내 문구를 띄워요")] public bool lookoutHint = true;
     [Tooltip("정자에서 이 거리(m) 안으로 들어오면 문구가 떠요")] [Range(4f, 40f)] public float hintRadius = 14f;
+    [Tooltip("ㄹ 길 → 꽃길 → 흙길 전체 중 어디쯤에서 문구를 띄울지 (0 = 시작, 0.5 = 중간, 1 = 끝)")] [Range(0f, 1f)] public float hintAtProgress = 0.5f;
     [Tooltip("문구가 떠 있는 시간 (초)")] [Range(2f, 15f)] public float hintSeconds = 6f;
     [TextArea(2, 4)] public string hintText = "왼쪽의 불을 따라가다 보면 보이는 정자로 가면\n논을 이루고 있는 자음·모음을 볼 수 있어요";
 
@@ -411,7 +412,7 @@ public class NonteulWalkAssist : MonoBehaviour
     // ==================================================================
     Byeolmalsseum.WordSpace ws; Byeolmalsseum.ExperienceCamera cam;
     NonteulRiulVillage village;
-    float[] cum; bool railOn, railDone; float eye = 1.6f;
+    float[] cum; bool railOn, railDone; float eye = 1.6f; float progressS;
     float sweepUntil, nextSweep;
     Transform pad;
 
@@ -512,6 +513,7 @@ public class NonteulWalkAssist : MonoBehaviour
 
         if (railDone) { if (s < 1.5f && Mathf.Abs(lat) < free) railDone = false; else return; }   // 처음 자리로 돌아오면 다시
         if (!railOn) { if (Mathf.Abs(lat) < free + 0.5f) railOn = true; else return; }          // 길 근처에 와야 시작
+        progressS = s;
         if (s >= total - 1.0f) { railOn = false; railDone = true; return; }                      // 계단 아래까지 왔으면 자유
         if (Mathf.Abs(lat) > free + 8f) { railOn = false; return; }                              // 순간이동 등으로 멀어지면 놓아요
 
@@ -560,6 +562,7 @@ public class NonteulWalkAssist : MonoBehaviour
             if (!on) { padArmed = true; return false; }
             if (!padArmed) return false;
             padArmed = false; flyPhase = 1; flyT = 0f;
+            hintPending = false; hintShown = true; hintT = -1f;   // 정자에 올랐으면 안내 문구는 끝 (떠 있던 것도 바로 지워요)
             savedPos = t.position; savedRot = t.rotation;
             // 시작할 때 글자를 바라보던 방향으로 내려다봐요
             Vector3 fwd = cam.startPoint ? cam.startPoint.forward : t.forward; fwd.y = 0;
@@ -638,22 +641,48 @@ public class NonteulWalkAssist : MonoBehaviour
     }
     void RestoreLetters()
     {
+        // 재질을 지우거나 바꿔 끼우면 유니티 6의 GPU Resident Drawer가 오류를 잔뜩 띄워요.
+        // 그래서 플레이 중에는 빛만 0으로 끄고 재질은 그대로 둬요 (보이는 모습은 원래와 같아요).
         foreach (var L in lits)
-        {
-            if (L.r != null) L.r.sharedMaterials = L.orig;
-            foreach (var m in L.inst) if (m != null) Destroy(m);
-        }
-        lits.Clear(); introDone = true;
+            for (int i = 0; i < L.inst.Length; i++)
+                if (L.inst[i] != null && L.inst[i].HasProperty("_EmissionColor")) L.inst[i].SetColor("_EmissionColor", Color.black);
+        introDone = true;
     }
-    void OnDisable() { if (Application.isPlaying && lits.Count > 0) RestoreLetters(); }
 
     // ---------------- 정자 안내 문구 ----------------
     bool hintShown; float hintT = -1f;
+    bool hintPending; float walkStart = -1f;
+    NonteulShardsBase shardsUI; System.Reflection.PropertyInfo msgProp; bool msgLookedUp;
     void UpdateHint()
     {
-        if (!lookoutHint || pad == null || hintShown || !cam.MovementEnabled || cam.Paused || flyPhase != 0) return;
-        var d = cam.transform.position - pad.position; d.y = 0;
-        if (d.magnitude < hintRadius) { hintShown = true; hintT = 0f; }
+        if (!lookoutHint || pad == null || hintShown || !cam.MovementEnabled || cam.Paused) return;
+        if (walkStart < 0f) walkStart = Time.time;
+        // 이미 정자에 와 있으면 안내할 필요가 없어요
+        var dp = cam.transform.position - pad.position; dp.y = 0;
+        if (dp.magnitude < 3.5f) { hintPending = false; hintShown = true; return; }
+        // 언제 띄울지: ㄹ 길 → 꽃길 → 계단 아래 흙길을 다 내려왔을 때 (길 정보가 없으면 정자 근처에서)
+        if (!hintPending)
+        {
+            bool reachedPathEnd = softPath && cum != null && (railDone || (railOn && progressS >= cum[cum.Length - 1] * hintAtProgress));
+            var d = cam.transform.position - pad.position; d.y = 0;
+            bool near = ((!softPath || cum == null) && d.magnitude < hintRadius) || d.magnitude < hintRadius * 0.5f;   // 길을 안 거치고 정자 가까이 와도
+            if ((reachedPathEnd || near) && Time.time - walkStart > 3f) hintPending = true;
+            else return;
+        }
+        // 다른 문구(빛 조각 안내)가 떠 있거나 하늘을 나는 중이면 잠깐 기다렸다가 띄워요
+        if (flyPhase != 0 || OtherMessageShowing()) return;
+        hintPending = false; hintShown = true; hintT = 0f;
+    }
+    bool OtherMessageShowing()
+    {
+        if (!msgLookedUp)
+        {
+            msgLookedUp = true;
+            shardsUI = FindFirstObjectByType<NonteulShardsBase>();
+            msgProp = typeof(NonteulShardsBase).GetProperty("MessageShowing", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+        }
+        if (shardsUI == null || msgProp == null) return false;
+        try { return (bool)msgProp.GetValue(shardsUI); } catch { return false; }
     }
     GUIStyle hintStyle, hintShadow;
     void DrawHint()
@@ -669,7 +698,7 @@ public class NonteulWalkAssist : MonoBehaviour
             hintStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, font = font, fontSize = Mathf.RoundToInt(Screen.height * 0.032f), wordWrap = true };
             hintShadow = new GUIStyle(hintStyle);
         }
-        var rect = new Rect(Screen.width * 0.1f, Screen.height * 0.70f, Screen.width * 0.8f, Screen.height * 0.14f);
+        var rect = new Rect(Screen.width * 0.1f, Screen.height * 0.56f, Screen.width * 0.8f, Screen.height * 0.14f);   // 빛 조각 안내 문구와 겹치지 않게 조금 위로
         var c = GUI.color;
         GUI.color = new Color(0f, 0f, 0f, 0.35f * a);
         GUI.DrawTexture(new Rect(rect.x + rect.width * 0.12f, rect.y, rect.width * 0.76f, rect.height), Texture2D.whiteTexture);

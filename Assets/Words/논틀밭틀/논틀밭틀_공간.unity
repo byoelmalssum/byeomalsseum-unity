@@ -18143,6 +18143,8 @@ MonoBehaviour:
   foldedFingers: 2
   showPreview: 1
   testKeys: 1
+  previewWidth: 0.16
+  panelAlpha: 0.45
 --- !u!114 &1906368391
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -18176,6 +18178,7 @@ MonoBehaviour:
   keepLettersBright: 0
   lookoutHint: 1
   hintRadius: 14
+  hintBeforeEnd: 40
   hintSeconds: 6
   hintText: "\uC67C\uCABD\uC758 \uBD88\uC744 \uB530\uB77C\uAC00\uB2E4 \uBCF4\uBA74 \uBCF4\uC774\uB294 \uC815\uC790\uB85C \uAC00\uBA74\n\uB17C\uC744 \uC774\uB8E8\uACE0 \uC788\uB294 \uC790\uC74C\xB7\uBAA8\uC74C\uC744 \uBCFC \uC218 \uC788\uC5B4\uC694"
   lookoutPath: 1

@@ -37,6 +37,8 @@ public class NonteulHandPull : MonoBehaviour
     [Header("확인용")]
     [Tooltip("화면 구석에 카메라 화면과 손 상태 보여 주기")] public bool showPreview = true;
     [Tooltip("키보드 시험: Q = 왼손 뽑기, E = 오른손 뽑기")] public bool testKeys = true;
+    [Tooltip("카메라 화면 너비 (화면 너비 대비, 0.16 = 16%)")] [Range(0.08f, 0.35f)] public float previewWidth = 0.16f;
+    [Tooltip("카메라 화면 둘레 판의 진하기 (0 = 안 보임, 1 = 꽉 막힘) — 배경이 비쳐 보이게")] [Range(0f, 1f)] public float panelAlpha = 0.45f;
 
     /// <summary>풀을 한 번 뽑을 때마다: 0 = 화면 왼쪽 손, 1 = 화면 오른쪽 손</summary>
     public static event Action<int> Pulled;
@@ -121,9 +123,9 @@ public class NonteulHandPull : MonoBehaviour
     void Update()
     {
         if (!Listening) return;
-        if (testKeys)   // 프로젝트 공용 입력(BmInput)으로 읽어요 — 눌린 순간만
+        if (testKeys)
         {
-            bool q = BmInput.Held(BmKey.Q), e = BmInput.Held(BmKey.E);
+            bool q = BmInput.Held(BmKey.Q), e = BmInput.Held(BmKey.E);   // 프로젝트 공용 입력 — 눌린 순간만
             if (q && !qWas) Fire(0);
             if (e && !eWas) Fire(1);
             qWas = q; eWas = e;
@@ -177,7 +179,7 @@ public class NonteulHandPull : MonoBehaviour
             }
         foreach (var s in sides) if (!s.seen) { s.fist = false; s.armed = true; }
         int n = hands != null ? hands.Count : 0;
-        status = n == 0 ? "손이 안 보여요 — 카메라 앞에 손을 보여 주세요" : ("손 " + n + "개 · 왼쪽 " + (sides[0].seen ? (sides[0].fist ? "주먹" : "폄") : "-") + " · 오른쪽 " + (sides[1].seen ? (sides[1].fist ? "주먹" : "폄") : "-"));
+        status = n == 0 ? "두 손이 카메라에 보이게 해 주세요" : ("손 " + n + "개 · 왼쪽 " + (sides[0].seen ? (sides[0].fist ? "주먹" : "폄") : "-") + " · 오른쪽 " + (sides[1].seen ? (sides[1].fist ? "주먹" : "폄") : "-"));
     }
 
     static float D(Mediapipe.Tasks.Components.Containers.NormalizedLandmark a, Mediapipe.Tasks.Components.Containers.NormalizedLandmark b)
@@ -185,11 +187,38 @@ public class NonteulHandPull : MonoBehaviour
 
     void Fire(int side) { Pulled?.Invoke(side); }
 
+    GUIStyle tip; Texture2D panel;
     void OnGUI()
     {
         if (!Listening || !showPreview) return;
-        float w = 240, h = 180, x = Screen.width - w - 16, y = Screen.height - h - 48;
+        // 다른 단어 공간(살천스럽다)과 같은 크기·모양: 오른쪽 아래 어두운 판 + 4:3 카메라 화면 + 아래 안내 글
+        float w = Screen.width * previewWidth, h = w * 0.75f, pad = w * 0.025f;
+        float textH = Screen.height * 0.045f;
+        float x = Screen.width - w - Screen.width * 0.017f, y = Screen.height - h - textH - Screen.height * 0.05f;
+        var c = GUI.color;
+        if (panelAlpha > 0.001f)
+        {
+            if (panel == null) { panel = new Texture2D(1, 1); panel.SetPixel(0, 0, new Color(0.05f, 0.07f, 0.1f, 1f)); panel.Apply(); }
+            GUI.color = new Color(1f, 1f, 1f, panelAlpha);
+            var pr = new Rect(x - pad, y - pad, w + pad * 2, h + textH + pad * 2);
+            GUI.DrawTexture(pr, panel);
+            GUI.color = c;
+        }
         if (cam != null && cam.isPlaying) GUI.DrawTexture(new Rect(x + w, y, -w, h), cam);   // 거울처럼 좌우 뒤집어 보여 줘요
-        GUI.Label(new Rect(x, y + h + 4, w + 200, 40), status);
+        else { GUI.color = new Color(0.2f, 0.2f, 0.2f, 1f); GUI.DrawTexture(new Rect(x, y, w, h), Texture2D.whiteTexture); GUI.color = c; }
+        if (tip == null)
+        {
+            var font = Resources.Load<Font>("Fonts/Pretendard-SemiBold");
+            if (font == null) font = Font.CreateDynamicFontFromOSFont("Malgun Gothic", 32);
+            tip = new GUIStyle(GUI.skin.label) { font = font, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+            tip.normal.textColor = Color.white;
+        }
+        tip.fontSize = Mathf.RoundToInt(Screen.height * 0.019f);
+        // 글씨는 항상 흰색 (유니티 기본 글씨색이 검정으로 나오는 경우가 있어서 모든 상태를 흰색으로 고정)
+        tip.normal.textColor = tip.hover.textColor = tip.active.textColor = tip.focused.textColor = Color.white;
+        var cc = GUI.contentColor; var gc = GUI.color;
+        GUI.contentColor = Color.white; GUI.color = Color.white;
+        GUI.Label(new Rect(x, y + h, w, textH), status, tip);
+        GUI.contentColor = cc; GUI.color = gc;
     }
 }
