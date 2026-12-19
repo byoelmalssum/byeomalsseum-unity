@@ -437,6 +437,14 @@ MonoBehaviour:
   finalSeconds: 3.5
   logoSeconds: 4
   returnScene: "\uC624\uD504\uB2DD"
+  boxFill: {fileID: 21300000, guid: da4ba9b61084fa4409fb2d69f1ea21f6, type: 3}
+  boxLine: {fileID: 21300000, guid: d09cb1ea36e510a498c13dbc014e0235, type: 3}
+  boxGlow: {fileID: 21300000, guid: 5795aeab7fc930c4896ce708efda24e1, type: 3}
+  sparkle: {fileID: 21300000, guid: 21fc419ff9dc93244a53263054817049, type: 3}
+  softGlow: {fileID: 21300000, guid: 75186bdf20eee6a45b9306dbf46735ec, type: 3}
+  vignette: {fileID: 21300000, guid: 17e0d67af481ad946b27fa02e23fdfe2, type: 3}
+  font: {fileID: 11400000, guid: e1b90c61469e80a44bc5605b372e778b, type: 2}
+  fontBold: {fileID: 11400000, guid: a05bb8e08d06a804eba7ff36d2f4a30f, type: 2}
 --- !u!4 &700000003
 Transform:
   m_ObjectHideFlags: 0

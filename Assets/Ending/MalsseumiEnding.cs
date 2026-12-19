@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using Byeolmalsseum;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -8,7 +9,8 @@ using UnityEngine.UI;
 // [엔딩] 행성 4개가 다 켜지면 나오는 말씀이 엔딩 (미연시처럼 한 줄씩)
 //  · 클릭 또는 스페이스: 글자가 나오는 중이면 한 번에 다 보이기 → 다 보이면 다음 대사
 //  · 대사·표정은 이 오브젝트의 Inspector 'Lines'에서 고치면 됨 (표정 10종)
-//  · 다 끝나면 → 마무리 문구 → 처음 상태로 돌리고(행성 다시 꺼짐) 별우주로
+//  · 다 끝나면 → 마무리 문구 → 별말씀 로고 → 처음 상태로 돌리고(행성 다시 꺼짐) 별우주로
+//  · 화면 모양은 오프닝 첫 화면과 같은 그림(Assets/Opening/UI)과 폰트(Pretendard SDF)를 씀
 public class MalsseumiEnding : MonoBehaviour
 {
     public enum 표정 { 설렘, 가벼움, 서늘함, 쓸쓸함, 풍성함, 날카로움, 정겨움, 생동감, 아늑함, 고요함 }
@@ -41,16 +43,32 @@ public class MalsseumiEnding : MonoBehaviour
     [Tooltip("마지막 별말씀 로고를 보여 주는 시간 (초)")] public float logoSeconds = 4f;
     public string returnScene = "별우주";
 
+    [Header("모양 (오프닝 화면 그림 — 비워 두면 단순한 모양으로)")]
+    public Sprite boxFill;      // Opening/UI/button_fill
+    public Sprite boxLine;      // Opening/UI/button_line
+    public Sprite boxGlow;      // Opening/UI/button_glow
+    public Sprite sparkle;      // Opening/UI/star4
+    public Sprite softGlow;     // Opening/UI/glow_round
+    public Sprite vignette;     // Opening/UI/vignette
+    public TMP_FontAsset font;      // Pretendard-Regular SDF
+    public TMP_FontAsset fontBold;  // Pretendard-Bold SDF
+
+    static readonly Color Navy = new Color(.043f, .039f, .141f);
+    static readonly Color Lavender = new Color(.851f, .776f, .949f);
+    static readonly Color SoftText = new Color(.725f, .706f, .855f);
+    static readonly Color White = new Color(.957f, .945f, 1f);
+
     // 화면
-    RawImage character, background;
-    RectTransform charRt;
-    Text nameText, body, next, caption;
-    RawImage logo;
-    Image fade;
-    readonly List<RectTransform> stars = new List<RectTransform>();
+    RawImage character, logo, logoGlow;
+    RectTransform charRt, nextRt;
+    TextMeshProUGUI nameText, body, caption, hint;
+    Image fade, next;
+    readonly List<Image> twinkles = new List<Image>();
+    readonly List<float> twinkleSeed = new List<float>();
+    readonly List<Color> twinkleColor = new List<Color>();
     readonly Dictionary<표정, Texture2D> faces = new Dictionary<표정, Texture2D>();
     float bobT, pop;
-    bool typing, skip, busy;
+    bool busy;
 
     void Start()
     {
@@ -73,29 +91,41 @@ public class MalsseumiEnding : MonoBehaviour
             yield return null;
             while (!Pressed()) yield return null;
             next.gameObject.SetActive(false);
+            if (i == 0 && hint) StartCoroutine(FadeTmp(hint, hint.alpha, 0f, 1.5f));
         }
         busy = true;
         yield return Fade(0f, 1f, 1.2f);
+
         caption.text = finalCaption;
-        for (float t = 0; t < 1.2f; t += Time.deltaTime) { caption.color = new Color(1, .95f, .85f, t / 1.2f); yield return null; }
+        yield return FadeTmp(caption, 0f, 1f, 1.4f);
         yield return new WaitForSeconds(finalSeconds);
-        for (float t = 0; t < 1f; t += Time.deltaTime) { caption.color = new Color(1, .95f, .85f, 1f - t); yield return null; }
+        yield return FadeTmp(caption, 1f, 0f, 1f);
 
         // 별말씀 로고
         if (logo.texture)
         {
             logo.gameObject.SetActive(true);
-            for (float t = 0; t < 1.6f; t += Time.deltaTime)
+            for (float t = 0; t < 1.8f; t += Time.deltaTime)
             {
-                float e = Mathf.SmoothStep(0, 1, t / 1.6f);
+                float e = Mathf.SmoothStep(0, 1, t / 1.8f);
                 logo.color = new Color(1, 1, 1, e);
-                logo.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.94f, 1f, e);
+                if (logoGlow) logoGlow.color = new Color(1, 1, 1, e * 0.8f);
+                logo.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.95f, 1f, e);
                 yield return null;
             }
-            logo.color = Color.white;
-            yield return new WaitForSeconds(logoSeconds);
-            for (float t = 0; t < 1.2f; t += Time.deltaTime) { logo.color = new Color(1, 1, 1, 1f - t / 1.2f); yield return null; }
-            logo.color = new Color(1, 1, 1, 0);
+            for (float t = 0; t < logoSeconds; t += Time.deltaTime)
+            {
+                if (logoGlow) logoGlow.color = new Color(1, 1, 1, 0.55f + 0.25f * Mathf.Sin(t * 2f));
+                yield return null;
+            }
+            for (float t = 0; t < 1.3f; t += Time.deltaTime)
+            {
+                float a = 1f - t / 1.3f;
+                logo.color = new Color(1, 1, 1, a);
+                if (logoGlow) logoGlow.color = new Color(1, 1, 1, a * 0.6f);
+                yield return null;
+            }
+            logo.gameObject.SetActive(false);
         }
 
         PlanetJourney.ResetAll(); // 다음 관람객을 위해 행성 다시 꺼진 상태로
@@ -105,22 +135,22 @@ public class MalsseumiEnding : MonoBehaviour
 
     IEnumerator Type(string s)
     {
-        typing = true; skip = false;
-        body.text = "";
+        body.text = s;
+        body.maxVisibleCharacters = 0;
+        body.ForceMeshUpdate();
+        int total = body.textInfo.characterCount;
         yield return null;
-        for (int i = 1; i <= s.Length; i++)
+        bool skip = false;
+        for (int i = 1; i <= total && !skip; i++)
         {
-            if (skip || Pressed()) break;
-            body.text = s.Substring(0, i);
+            body.maxVisibleCharacters = i;
+            char c = body.textInfo.characterInfo[i - 1].character;
             float wait = charSeconds;
-            char c = s[i - 1];
             if (c == '.' || c == '!' || c == '?' || c == '…') wait *= 6f;
             else if (c == ',' || c == '\n') wait *= 3f;
             for (float t = 0; t < wait; t += Time.deltaTime) { if (Pressed()) { skip = true; break; } yield return null; }
-            if (skip) break;
         }
-        body.text = s;
-        typing = false;
+        body.maxVisibleCharacters = 99999;
         yield return null; // 같은 클릭으로 다음 대사까지 넘어가지 않게
     }
 
@@ -162,146 +192,174 @@ public class MalsseumiEnding : MonoBehaviour
         if (charRt)
         {
             float hop = Mathf.Sin((1f - pop) * Mathf.PI) * pop * 30f;
-            charRt.anchoredPosition = new Vector2(0, 90 + Mathf.Sin(bobT * 1.6f) * 10f + hop);
+            charRt.anchoredPosition = new Vector2(0, 100 + Mathf.Sin(bobT * 1.6f) * 10f + hop);
             charRt.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(bobT * 0.9f) * 2f);
         }
+        // 다음 표시: 작은 별이 반짝·빙글
         if (next && next.gameObject.activeSelf)
-            next.color = new Color(1, .9f, .66f, 0.5f + 0.5f * Mathf.Sin(Time.time * 5f));
-        for (int i = 0; i < stars.Count; i++)
         {
-            float a = 0.35f + 0.65f * Mathf.Abs(Mathf.Sin(Time.time * (0.6f + (i % 7) * 0.17f) + i));
-            stars[i].GetComponent<RawImage>().color = new Color(1, .96f, .85f, a);
+            float w = 0.5f + 0.5f * Mathf.Sin(Time.time * 4f);
+            next.color = new Color(1f, .98f, .9f, 0.45f + 0.55f * w);
+            nextRt.localScale = Vector3.one * (0.85f + 0.3f * w);
+            nextRt.localRotation = Quaternion.Euler(0, 0, Time.time * 40f);
+        }
+        // 반짝이는 별 (오프닝과 같은 '톡' 튀는 반짝임)
+        for (int i = 0; i < twinkles.Count; i++)
+        {
+            float w = 0.5f + 0.5f * Mathf.Sin((Time.time / (2.5f + twinkleSeed[i] * 3f) + twinkleSeed[i]) * Mathf.PI * 2f);
+            w = Mathf.Pow(w, 3f);
+            var c = twinkleColor[i];
+            twinkles[i].color = new Color(c.r, c.g, c.b, Mathf.Lerp(0.15f, 1f, w) * c.a);
         }
     }
 
     IEnumerator Fade(float a, float b, float sec)
     {
         fade.gameObject.SetActive(true);
-        for (float t = 0; t < sec; t += Time.deltaTime) { fade.color = new Color(0, 0, 0, Mathf.Lerp(a, b, t / sec)); yield return null; }
-        fade.color = new Color(0, 0, 0, b);
+        for (float t = 0; t < sec; t += Time.deltaTime) { fade.color = new Color(Navy.r * 0.3f, Navy.g * 0.3f, Navy.b * 0.3f, Mathf.Lerp(a, b, t / sec)); yield return null; }
+        fade.color = new Color(Navy.r * 0.3f, Navy.g * 0.3f, Navy.b * 0.3f, b);
         if (b <= 0f) fade.gameObject.SetActive(false);
+    }
+
+    static IEnumerator FadeTmp(TextMeshProUGUI t, float a, float b, float sec)
+    {
+        for (float x = 0; x < sec; x += Time.deltaTime) { t.alpha = Mathf.Lerp(a, b, x / sec); yield return null; }
+        t.alpha = b;
     }
 
     // ───────────────────────────── 화면 (코드로 만듦)
     void BuildUI()
     {
-        var font = Resources.Load<Font>("Fonts/Pretendard-SemiBold");
-        if (!font) font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Arial" }, 40);
-
         var cvGo = new GameObject("엔딩 화면", typeof(Canvas), typeof(CanvasScaler));
         cvGo.transform.SetParent(transform, false);
         var cv = cvGo.GetComponent<Canvas>(); cv.renderMode = RenderMode.ScreenSpaceOverlay; cv.sortingOrder = 100;
         var sc = cvGo.GetComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1920, 1080); sc.matchWidthOrHeight = 0.5f;
         var root = cvGo.transform;
 
-        // 밤하늘
-        background = Rect(root, "밤하늘", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject.AddComponent<RawImage>();
-        background.texture = null; background.color = Color.black; background.raycastTarget = false;
-        var dot = DotTex();
+        // 밤하늘 (오프닝과 같은 남색 + 보랏빛·분홍빛 성운)
+        Img(root, "밤하늘", null, Navy, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        Img(root, "성운 보라", softGlow, new Color(Lavender.r, Lavender.g, Lavender.b, .13f), C, C, new Vector2(-120, 90), new Vector2(1500, 760));
+        Img(root, "성운 분홍", softGlow, new Color(.973f, .749f, .847f, .07f), C, C, new Vector2(320, 10), new Vector2(1000, 560));
+
+        // 반짝이는 별들
         var rng = new System.Random(7);
-        for (int i = 0; i < 140; i++)
+        Color[] tints = { new Color(1f, .98f, .93f), Lavender, new Color(.99f, .91f, .6f), new Color(.79f, .89f, .96f) };
+        for (int i = 0; i < 70; i++)
         {
-            float x = (float)rng.NextDouble(), y = (float)rng.NextDouble(), s = 3f + 9f * (float)(rng.NextDouble() * rng.NextDouble());
-            var st = Rect(root, "별", new Vector2(x, y), new Vector2(x, y), Vector2.zero, new Vector2(s, s));
-            var ri = st.gameObject.AddComponent<RawImage>(); ri.texture = dot; ri.raycastTarget = false;
-            stars.Add(st);
+            float x = (float)rng.NextDouble() * 1920f - 960f, y = (float)rng.NextDouble() * 1080f - 540f;
+            bool big = rng.NextDouble() < 0.18;
+            float s = big ? 18f + 16f * (float)rng.NextDouble() : 5f + 8f * (float)rng.NextDouble();
+            var tint = tints[rng.Next(tints.Length)];
+            var im = Img(root, "별", big ? sparkle : softGlow, tint, C, C, new Vector2(x, y), new Vector2(s, s));
+            twinkles.Add(im); twinkleSeed.Add((float)rng.NextDouble()); twinkleColor.Add(new Color(tint.r, tint.g, tint.b, big ? 1f : 0.8f));
         }
-        // 위쪽에 되찾은 행성 네 개 (은은한 빛)
+
+        // 되찾은 행성 네 개 (오프닝 로고의 별처럼: 빛무리 + 반짝이)
         Color[] planet = { new Color(.75f, 1f, .5f), new Color(1f, .8f, .45f), new Color(.6f, .85f, 1f), new Color(1f, .75f, .9f) };
         for (int i = 0; i < 4; i++)
         {
-            float x = i < 2 ? 0.12f + i * 0.14f : 0.74f + (i - 2) * 0.14f;
-            var p = Rect(root, "행성 빛", new Vector2(x, 0.86f), new Vector2(x, 0.86f), Vector2.zero, new Vector2(150, 150));
-            var ri = p.gameObject.AddComponent<RawImage>(); ri.texture = dot; ri.color = new Color(planet[i].r, planet[i].g, planet[i].b, 0.55f); ri.raycastTarget = false;
-            var c = Rect(p, "행성", new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(34, 34));
-            var ci = c.gameObject.AddComponent<RawImage>(); ci.texture = dot; ci.color = Color.Lerp(planet[i], Color.white, 0.5f); ci.raycastTarget = false;
+            float x = (i < 2 ? 0.12f + i * 0.14f : 0.74f + (i - 2) * 0.14f) * 1920f - 960f, y = 0.36f * 1080f;
+            Img(root, "행성 빛무리", softGlow, new Color(planet[i].r, planet[i].g, planet[i].b, .55f), C, C, new Vector2(x, y), new Vector2(180, 180));
+            Img(root, "행성 빛", softGlow, Color.Lerp(planet[i], Color.white, .6f), C, C, new Vector2(x, y), new Vector2(48, 48));
+            var st = Img(root, "행성 반짝", sparkle, Color.Lerp(planet[i], Color.white, .7f), C, C, new Vector2(x, y), new Vector2(64, 64));
+            twinkles.Add(st); twinkleSeed.Add(i * 0.23f); twinkleColor.Add(st.color);
         }
 
+        if (vignette) Img(root, "비네트", vignette, Color.white, C, C, Vector2.zero, new Vector2(2180, 1340));
+
         // 말씀이
-        charRt = Rect(root, "말씀이", new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, 90), new Vector2(640, 640));
+        charRt = new GameObject("말씀이", typeof(RectTransform)).GetComponent<RectTransform>();
+        charRt.SetParent(root, false); charRt.anchorMin = charRt.anchorMax = C; charRt.sizeDelta = new Vector2(620, 620);
         character = charRt.gameObject.AddComponent<RawImage>(); character.raycastTarget = false;
 
-        // 대화창
-        var box = Rect(root, "대화창", new Vector2(.5f, 0f), new Vector2(.5f, 0f), new Vector2(0, 40), new Vector2(1500, 250));
-        box.pivot = new Vector2(.5f, 0f); box.anchoredPosition = new Vector2(0, 40);
-        var bi = box.gameObject.AddComponent<Image>(); bi.color = new Color(.04f, .05f, .13f, .86f); bi.raycastTarget = false;
-        var ol = box.gameObject.AddComponent<Outline>(); ol.effectColor = new Color(1f, .9f, .66f, .45f); ol.effectDistance = new Vector2(2, -2);
+        // 대화창 (오프닝 버튼처럼: 은은한 빛 + 얇은 테두리)
+        var box = new GameObject("대화창", typeof(RectTransform)).GetComponent<RectTransform>();
+        box.SetParent(root, false);
+        box.anchorMin = box.anchorMax = new Vector2(.5f, 0f); box.pivot = new Vector2(.5f, 0f);
+        box.anchoredPosition = new Vector2(0, 62); box.sizeDelta = new Vector2(1400, 232);
+        var glow = Img(box, "빛", boxGlow, new Color(Lavender.r, Lavender.g, Lavender.b, .10f), Vector2.zero, Vector2.one, Vector2.zero, new Vector2(92, 92));
+        Sliced(glow);
+        var baseImg = Img(box, "바탕", boxFill, new Color(.035f, .03f, .11f, .78f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        Sliced(baseImg);
+        var shine = Img(box, "밝은 막", boxFill, new Color(1, 1, 1, .05f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        Sliced(shine);
+        var line = Img(box, "테두리", boxLine, new Color(1, 1, 1, .28f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        Sliced(line);
 
-        var tag = Rect(box, "이름표", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40, 0), new Vector2(200, 56));
-        tag.pivot = new Vector2(0f, 0.5f); tag.anchoredPosition = new Vector2(40, 0);
-        var ti = tag.gameObject.AddComponent<Image>(); ti.color = new Color(1f, .86f, .55f, 1f); ti.raycastTarget = false;
-        nameText = MakeText(tag, font, 30, TextAnchor.MiddleCenter, new Color(.12f, .1f, .25f));
+        // 이름: 작은 별 + 말씀이
+        Img(box, "이름 별", sparkle, new Color(.99f, .91f, .6f), new Vector2(0, 1), new Vector2(0, 1), new Vector2(62, -40), new Vector2(20, 20));
+        nameText = Tmp(box, "이름", fontBold, 25, Lavender, TextAlignmentOptions.MidlineLeft, 8);
+        var nrt = nameText.rectTransform; nrt.anchorMin = nrt.anchorMax = new Vector2(0, 1); nrt.pivot = new Vector2(0, .5f);
+        nrt.anchoredPosition = new Vector2(84, -40); nrt.sizeDelta = new Vector2(400, 40);
         nameText.text = speaker;
 
-        body = MakeText(box, font, 36, TextAnchor.UpperLeft, new Color(1f, .97f, .9f));
-        var brt = body.rectTransform; brt.offsetMin = new Vector2(60, 40); brt.offsetMax = new Vector2(-60, -50);
-        body.lineSpacing = 1.2f;
-        body.horizontalOverflow = HorizontalWrapMode.Wrap;
+        body = Tmp(box, "대사", font, 33, White, TextAlignmentOptions.TopLeft, 2);
+        var brt = body.rectTransform; brt.anchorMin = Vector2.zero; brt.anchorMax = Vector2.one;
+        brt.offsetMin = new Vector2(62, 30); brt.offsetMax = new Vector2(-62, -72);
+        body.lineSpacing = 22f;
 
-        next = MakeText(box, font, 30, TextAnchor.LowerRight, new Color(1f, .9f, .66f));
-        var nrt = next.rectTransform; nrt.offsetMin = new Vector2(0, 16); nrt.offsetMax = new Vector2(-34, 0);
-        next.text = "▼";
+        next = Img(box, "다음 별", sparkle, Color.white, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-48, 40), new Vector2(26, 26));
+        nextRt = next.rectTransform;
         next.gameObject.SetActive(false);
 
-        // 마무리 문구 + 페이드
-        fade = Rect(root, "페이드", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject.AddComponent<Image>();
-        fade.color = Color.black; fade.raycastTarget = false;
-        caption = MakeText(root, font, 52, TextAnchor.MiddleCenter, new Color(1, .95f, .85f, 0));
-        caption.transform.SetAsLastSibling();
-        var lrt = Rect(root, "별말씀 로고", new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(960, 360));
+        hint = Tmp(root, "안내", font, 18, SoftText, TextAlignmentOptions.Center, 3);
+        var hrt = hint.rectTransform; hrt.anchorMin = hrt.anchorMax = new Vector2(.5f, 0f); hrt.anchoredPosition = new Vector2(0, 30); hrt.sizeDelta = new Vector2(900, 30);
+        hint.text = "클릭 또는 Space 를 눌러 대화를 넘겨요";
+        hint.alpha = .7f;
+
+        // 마무리: 페이드 + 문구 + 로고
+        fade = Img(root, "페이드", null, Color.black, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+        caption = Tmp(root, "마무리 문구", font, 34, SoftText, TextAlignmentOptions.Center, 6);
+        var crt = caption.rectTransform; crt.anchorMin = crt.anchorMax = C; crt.sizeDelta = new Vector2(1600, 120);
+        caption.alpha = 0f;
+
+        var lgr = new GameObject("별말씀 로고 빛", typeof(RectTransform)).GetComponent<RectTransform>();
+        lgr.SetParent(root, false); lgr.anchorMin = lgr.anchorMax = C; lgr.sizeDelta = new Vector2(1236, 617);
+        logoGlow = lgr.gameObject.AddComponent<RawImage>(); logoGlow.raycastTarget = false;
+        logoGlow.texture = Resources.Load<Texture2D>("Opening/logo_glow");
+        logoGlow.color = new Color(1, 1, 1, 0);
+        if (!logoGlow.texture) { Destroy(logoGlow.gameObject); logoGlow = null; }
+
+        var lrt = new GameObject("별말씀 로고", typeof(RectTransform)).GetComponent<RectTransform>();
+        lrt.SetParent(root, false); lrt.anchorMin = lrt.anchorMax = C; lrt.sizeDelta = new Vector2(1236, 617);
         logo = lrt.gameObject.AddComponent<RawImage>(); logo.raycastTarget = false;
-        logo.texture = Resources.Load<Texture2D>("로고/별말씀_로고");
-        if (logo.texture) lrt.sizeDelta = new Vector2(960, 960f * logo.texture.height / logo.texture.width);
+        logo.texture = Resources.Load<Texture2D>("Opening/logo");
+        if (!logo.texture)
+        {
+            logo.texture = Resources.Load<Texture2D>("로고/별말씀_로고");
+            if (logo.texture) lrt.sizeDelta = new Vector2(960, 960f * logo.texture.height / logo.texture.width);
+        }
         logo.color = new Color(1, 1, 1, 0);
         logo.gameObject.SetActive(false);
     }
 
-    static RectTransform Rect(Transform parent, string name, Vector2 aMin, Vector2 aMax, Vector2 pos, Vector2 size)
+    static readonly Vector2 C = new Vector2(.5f, .5f);
+
+    static Image Img(Transform parent, string name, Sprite sp, Color c, Vector2 aMin, Vector2 aMax, Vector2 pos, Vector2 size)
     {
         var rt = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
         rt.SetParent(parent, false);
         rt.anchorMin = aMin; rt.anchorMax = aMax; rt.pivot = new Vector2(.5f, .5f);
-        if (aMin == aMax) { rt.anchoredPosition = pos; rt.sizeDelta = size; }
-        else { rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero; }
-        return rt;
+        rt.anchoredPosition = pos; rt.sizeDelta = size;
+        var im = rt.gameObject.AddComponent<Image>();
+        im.sprite = sp; im.color = c; im.raycastTarget = false;
+        return im;
     }
 
-    static Text MakeText(Transform parent, Font f, int size, TextAnchor align, Color c)
+    static void Sliced(Image im)
     {
-        var rt = Rect(parent, "글", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-        var t = rt.gameObject.AddComponent<Text>();
-        t.font = f; t.fontSize = size; t.alignment = align; t.color = c; t.raycastTarget = false;
-        t.verticalOverflow = VerticalWrapMode.Overflow;
-        var sh = rt.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, .45f); sh.effectDistance = new Vector2(0, -2);
+        if (im.sprite) { im.type = Image.Type.Sliced; im.pixelsPerUnitMultiplier = 1f; }
+    }
+
+    static TextMeshProUGUI Tmp(Transform parent, string name, TMP_FontAsset f, float size, Color c, TextAlignmentOptions align, float spacing)
+    {
+        var rt = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+        rt.SetParent(parent, false);
+        var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
+        if (f) t.font = f;
+        t.fontSize = size; t.color = c; t.alignment = align; t.characterSpacing = spacing;
+        t.raycastTarget = false;
         return t;
-    }
-
-    static Texture2D SkyTex()
-    {
-        var tex = new Texture2D(4, 128, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-        Color top = new Color(.03f, .04f, .14f), mid = new Color(.12f, .08f, .28f), bot = new Color(.25f, .14f, .32f);
-        for (int y = 0; y < 128; y++)
-        {
-            float v = y / 127f;
-            Color c = v > 0.5f ? Color.Lerp(mid, top, (v - 0.5f) * 2f) : Color.Lerp(bot, mid, v * 2f);
-            for (int x = 0; x < 4; x++) tex.SetPixel(x, y, c);
-        }
-        tex.Apply();
-        return tex;
-    }
-
-    static Texture2D DotTex()
-    {
-        const int n = 64;
-        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-        for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                float u = (x + .5f) / n * 2f - 1f, v = (y + .5f) / n * 2f - 1f;
-                float a = Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(u * u + v * v)), 2.2f);
-                tex.SetPixel(x, y, new Color(1, 1, 1, a));
-            }
-        tex.Apply();
-        return tex;
     }
 }
